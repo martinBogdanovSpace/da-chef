@@ -1,0 +1,67 @@
+// Thin wrapper over an OpenAI-compatible chat API (Groq by default).
+// Switching providers only requires changing LLM_BASE_URL / LLM_MODEL / the API key.
+
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+
+const GROQ_URL = "https://api.groq.com/openai/v1";
+const BASE_URL = process.env.LLM_BASE_URL || GROQ_URL;
+// qwen/qwen3.8-27b writes slightly better Bulgarian, but Groq's free tier caps it at
+// 1000 output tokens/minute — too little for a full recipe.
+const MODEL = process.env.LLM_MODEL || "openai/gpt-oss-120b";
+
+export function isLlmConfigured() {
+  return Boolean(process.env.GROQ_API_KEY);
+}
+
+// Returns a stream of plain-text chunks of the assistant's reply.
+export async function streamChat(messages: ChatMessage[]): Promise<ReadableStream<Uint8Array>> {
+  const res = await fetch(`${BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      messages,
+      stream: true,
+      temperature: 0.5,
+      // A full recipe plus its machine-readable copy can be long, especially in Cyrillic.
+      max_tokens: 3500,
+      // Groq's current models "think" before answering; keep that short for faster replies.
+      ...(BASE_URL === GROQ_URL ? { reasoning_effort: "low" } : {}),
+    }),
+  });
+
+  if (!res.ok || !res.body) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`LLM request failed (${res.status}): ${detail.slice(0, 300)}`);
+  }
+
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buffer = "";
+
+  // The provider streams Server-Sent Events; forward only the text deltas.
+  return res.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        buffer += decoder.decode(chunk, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          const data = line.trim();
+          if (!data.startsWith("data:")) continue;
+          const payload = data.slice(5).trim();
+          if (payload === "[DONE]") continue;
+          try {
+            const text = JSON.parse(payload).choices?.[0]?.delta?.content;
+            if (text) controller.enqueue(encoder.encode(text));
+          } catch {
+            // ignore keep-alive or partial lines
+          }
+        }
+      },
+    })
+  );
+}

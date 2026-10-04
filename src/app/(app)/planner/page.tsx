@@ -1,0 +1,92 @@
+import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { requireUser } from "@/lib/session";
+import { prisma } from "@/lib/prisma";
+import { getDictionary } from "@/lib/i18n/server";
+import {
+  addDays,
+  formatDayDate,
+  formatWeekRange,
+  parseWeekStartParam,
+  weekStartParam,
+} from "@/lib/week";
+import { PlannerBoard } from "@/components/PlannerBoard";
+
+export default async function PlannerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ week?: string }>;
+}) {
+  const { week } = await searchParams;
+  const { id: userId } = await requireUser();
+  const t = await getDictionary();
+  const locale = t.meta.intlLocale;
+
+  const weekStart = parseWeekStartParam(week);
+  const weekStartIso = weekStartParam(weekStart);
+  const prevWeek = weekStartParam(addDays(weekStart, -7));
+  const nextWeek = weekStartParam(addDays(weekStart, 7));
+
+  const [recipes, mealPlans] = await Promise.all([
+    prisma.recipe.findMany({
+      where: { userId },
+      orderBy: { title: "asc" },
+      select: { id: true, title: true },
+    }),
+    prisma.mealPlan.findMany({
+      where: { userId, weekStartDate: weekStart },
+      orderBy: [{ dayOfWeek: "asc" }, { position: "asc" }],
+      select: { id: true, dayOfWeek: true, recipeId: true },
+    }),
+  ]);
+
+  const days = t.planner.days.map((name, dayOfWeek) => ({
+    dayOfWeek,
+    name,
+    dateLabel: formatDayDate(weekStart, dayOfWeek, locale),
+  }));
+
+  return (
+    <div className="mx-auto max-w-lg px-4 pt-8">
+      <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">{t.planner.title}</h1>
+
+      <div className="mt-3 flex items-center justify-between rounded-xl border border-line bg-surface p-1 shadow-sm">
+        <Link
+          href={`/planner?week=${prevWeek}`}
+          aria-label={t.planner.prevWeek}
+          className="rounded-lg p-2 text-muted hover:bg-cream-200"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </Link>
+        <p className="text-sm font-semibold text-ink-soft">{formatWeekRange(weekStart, locale)}</p>
+        <Link
+          href={`/planner?week=${nextWeek}`}
+          aria-label={t.planner.nextWeek}
+          className="rounded-lg p-2 text-muted hover:bg-cream-200"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </Link>
+      </div>
+
+      {recipes.length === 0 ? (
+        <div className="mt-10 text-center">
+          <p className="text-sm text-muted">{t.planner.needRecipe}</p>
+          <Link
+            href="/recipes/new"
+            className="mt-4 inline-block rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-dark"
+          >
+            {t.planner.addRecipe}
+          </Link>
+        </div>
+      ) : (
+        <PlannerBoard
+          key={weekStartIso}
+          weekStartIso={weekStartIso}
+          days={days}
+          recipes={recipes}
+          initialEntries={mealPlans}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,248 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { BookmarkPlus, ChefHat, ClipboardList, MessageCircle, Send, X } from "lucide-react";
+import { useT } from "@/lib/i18n/client";
+import { extractRecipe, visibleText } from "@/lib/recipeBlock";
+import { createRecipe, type RecipeFormValues } from "@/app/(app)/recipes/actions";
+
+type Message = { role: "user" | "assistant"; content: string };
+
+type Props = {
+  recipeDraft: string;
+  onUseRecipe: (recipe: RecipeFormValues) => boolean;
+};
+
+export function RecipeChat({ recipeDraft, onUseRecipe }: Props) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [streaming, setStreaming] = useState(false);
+  const [savingIndex, setSavingIndex] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  function prefill(text: string) {
+    setInput(text);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(text.length, text.length);
+    });
+  }
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  async function send(text: string) {
+    const question = text.trim();
+    if (!question || streaming) return;
+
+    const history: Message[] = [...messages, { role: "user", content: question }];
+    setMessages([...history, { role: "assistant", content: "" }]);
+    setInput("");
+    setError(null);
+    setStreaming(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        // The model doesn't need its own machine-readable copies back; send only what the reader saw.
+        body: JSON.stringify({
+          messages: history.map((m) => (m.role === "assistant" ? { ...m, content: visibleText(m.content) } : m)),
+          recipeDraft,
+        }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok || !res.body) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? t.common.somethingWrong);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let reply = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        reply += decoder.decode(value, { stream: true });
+        setMessages([...history, { role: "assistant", content: reply }]);
+      }
+      if (!reply) throw new Error(t.chat.noAnswer);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setMessages(history.slice(0, -1));
+      setInput(question);
+      setError(err instanceof Error ? err.message : t.common.somethingWrong);
+    } finally {
+      setStreaming(false);
+    }
+  }
+
+  async function saveAsNew(recipe: RecipeFormValues, index: number) {
+    setSavingIndex(index);
+    setError(null);
+    try {
+      await createRecipe(recipe);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.common.somethingWrong);
+      setSavingIndex(null);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="fixed bottom-24 right-4 z-30 flex items-center gap-2 rounded-full bg-terracotta py-3 pl-4 pr-5 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(142,53,34,0.35)] hover:bg-terracotta-dark"
+      >
+        <MessageCircle className="h-5 w-5" />
+        {t.chat.open}
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center">
+          <div className="flex h-[85vh] w-full max-w-lg flex-col rounded-t-3xl bg-surface shadow-2xl sm:h-[70vh] sm:rounded-3xl">
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-forest text-white">
+                  <ChefHat className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-ink">{t.chat.open}</p>
+                  <p className="text-xs text-subtle">{t.chat.subtitle}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label={t.chat.close}
+                className="rounded-lg p-1.5 text-subtle hover:bg-cream-200"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+              {messages.length === 0 && (
+                <div className="space-y-2">
+                  <p className="text-sm text-muted">{t.chat.intro}</p>
+                  {t.chat.suggestions.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => send(s)}
+                      className="block w-full rounded-xl border border-line bg-cream px-3 py-2 text-left text-sm text-ink-soft hover:border-terracotta-300 hover:bg-terracotta-50"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => prefill(t.chat.recipePrompt)}
+                    className="block w-full rounded-xl border border-dashed border-terracotta-300 bg-terracotta-50 px-3 py-2 text-left text-sm text-terracotta-dark hover:bg-terracotta-100"
+                  >
+                    {t.chat.recipePrompt.trimEnd()} …
+                  </button>
+                </div>
+              )}
+
+              {messages.map((m, i) => {
+                const isUser = m.role === "user";
+                const finished = !(streaming && i === messages.length - 1);
+                const text = isUser ? m.content : visibleText(m.content);
+                const recipe = !isUser && finished ? extractRecipe(m.content) : null;
+
+                return (
+                  <div key={i} className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}>
+                    <div
+                      className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                        isUser ? "rounded-br-md bg-forest text-white" : "rounded-bl-md bg-cream-200 text-ink-soft"
+                      }`}
+                    >
+                      {text || <span className="text-subtle">{t.chat.thinking}</span>}
+                    </div>
+
+                    {recipe && (
+                      <div className="mt-2 w-[85%] rounded-2xl border border-terracotta-200 bg-terracotta-50 p-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-terracotta-dark">
+                          {t.chat.recipeReady}
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold text-ink">{recipe.title}</p>
+                        <p className="text-xs text-muted">
+                          {t.recipes.counts(recipe.ingredients.length, recipe.steps.length)}
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (onUseRecipe(recipe)) setOpen(false);
+                            }}
+                            className="flex items-center gap-1.5 rounded-xl bg-forest px-3 py-2 text-sm font-semibold text-white hover:bg-forest-dark"
+                          >
+                            <ClipboardList className="h-4 w-4" />
+                            {t.chat.fillForm}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingIndex !== null}
+                            onClick={() => saveAsNew(recipe, i)}
+                            className="flex items-center gap-1.5 rounded-xl border border-terracotta-300 bg-surface px-3 py-2 text-sm font-semibold text-terracotta-dark hover:bg-terracotta-100 disabled:opacity-60"
+                          >
+                            <BookmarkPlus className="h-4 w-4" />
+                            {savingIndex === i ? t.chat.savingRecipe : t.chat.saveAsNew}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {error && <p className="text-sm font-medium text-red-600">{error}</p>}
+              <div ref={bottomRef} />
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                send(input);
+              }}
+              className="flex gap-2 border-t border-line px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            >
+              <input
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={t.chat.placeholder}
+                maxLength={2000}
+                className="min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15"
+              />
+              <button
+                type="submit"
+                disabled={streaming || !input.trim()}
+                aria-label={t.chat.send}
+                className="flex items-center justify-center rounded-xl bg-forest px-3.5 text-white hover:bg-forest-dark disabled:opacity-50"
+              >
+                <Send className="h-5 w-5" />
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
