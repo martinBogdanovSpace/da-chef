@@ -1,5 +1,6 @@
 # Imports Lidl and Kaufland prices from the "Колко струва" open data once a day.
-# Needs the repository secret DATABASE_URL: Neon's direct (unpooled) connection string.
+# Needs a repository secret with Neon's direct (unpooled) connection string, named
+# DATABASE_URL_UNPOOLED (preferred) or DATABASE_URL.
 name: Import prices
 
 on:
@@ -27,3 +28,4 @@ jobs:
         env:
           DAYS: ${{ inputs.days || '3' }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}

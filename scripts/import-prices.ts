@@ -6,7 +6,7 @@
 //   add --force to re-import days already imported
 //
 // Days are imported oldest first, so the newest prices win. Runs daily in GitHub Actions
-// (.github/workflows/import-prices.yml); needs DATABASE_URL.
+// (.github/workflows/import-prices.yml); needs DATABASE_URL_UNPOOLED or DATABASE_URL.
 import "dotenv/config";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { importDay, listAvailableDates } from "../src/lib/prices/kolkostruva";
