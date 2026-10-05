@@ -1,10 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Clock, Pencil, Users } from "lucide-react";
+import { ChevronLeft, Clock, Globe, Pencil, Users } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getDictionary } from "@/lib/i18n/server";
 import { DeleteRecipeButton } from "@/components/DeleteRecipeButton";
+import { DuplicateRecipeButton } from "@/components/DuplicateRecipeButton";
+import { FavoriteButton } from "@/components/FavoriteButton";
+import { RecipeLogCard } from "@/components/RecipeLogCard";
+import { ScaledIngredients } from "@/components/ScaledIngredients";
+import { describeLastCooked } from "@/lib/format";
+import { getCategories } from "@/lib/categories";
+import { parseNutrition } from "@/lib/nutrition";
+import { ShareRecipeButton } from "@/components/ShareRecipeButton";
+import { NutritionCard } from "@/components/NutritionCard";
+import { RecipeChat } from "@/components/RecipeChat";
 
 export default async function RecipeDetailPage({
   params,
@@ -16,12 +26,19 @@ export default async function RecipeDetailPage({
   const t = await getDictionary();
   const recipe = await prisma.recipe.findUnique({
     where: { id },
-    include: { ingredients: true, steps: { orderBy: { order: "asc" } } },
+    include: {
+      ingredients: true,
+      steps: { orderBy: { order: "asc" } },
+      categories: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, name: true } },
+    },
   });
 
-  if (!recipe || recipe.userId !== user.id) {
+  if (!recipe || recipe.householdId !== user.householdId) {
     notFound();
   }
+
+  const lastCooked = describeLastCooked(recipe.lastCookedAt, t.meta.intlLocale);
+  const categories = await getCategories(user.householdId);
 
   return (
     <div className="mx-auto max-w-lg px-4 pt-6">
@@ -33,7 +50,7 @@ export default async function RecipeDetailPage({
           <ChevronLeft className="h-4 w-4" />
           {t.recipes.back}
         </Link>
-        <div className="flex gap-2">
+        <div className="flex gap-1.5">
           <Link
             href={`/recipes/${recipe.id}/edit`}
             className="flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink-soft hover:bg-cream-200"
@@ -41,6 +58,8 @@ export default async function RecipeDetailPage({
             <Pencil className="h-4 w-4" />
             {t.recipes.edit}
           </Link>
+          <ShareRecipeButton id={recipe.id} title={recipe.title} isPublic={recipe.isPublic} />
+          <DuplicateRecipeButton id={recipe.id} />
           <DeleteRecipeButton id={recipe.id} />
         </div>
       </div>
@@ -52,9 +71,16 @@ export default async function RecipeDetailPage({
         >
           {recipe.title.trim().charAt(0).toUpperCase()}
         </span>
-        <h1 className="relative font-serif text-3xl font-semibold leading-tight tracking-tight">
-          {recipe.title}
-        </h1>
+        <div className="relative flex items-start justify-between gap-3">
+          <h1 className="font-serif text-3xl font-semibold leading-tight tracking-tight">{recipe.title}</h1>
+          <FavoriteButton id={recipe.id} favorite={recipe.favorite} />
+        </div>
+        {recipe.isPublic && (
+          <span className="relative mt-2 inline-flex items-center gap-1 rounded-full bg-cream/12 px-2.5 py-0.5 text-xs font-medium text-cream/85">
+            <Globe className="h-3.5 w-3.5" />
+            {t.sharing.publicBadge}
+          </span>
+        )}
         {recipe.description && (
           <p className="relative mt-2 text-sm leading-relaxed text-cream/80">{recipe.description}</p>
         )}
@@ -76,24 +102,38 @@ export default async function RecipeDetailPage({
             </span>
           )}
         </div>
+        {recipe.categories.length > 0 && (
+          <ul className="relative mt-3 flex flex-wrap gap-1.5">
+            {recipe.categories.map((category) => (
+              <li key={category.id}>
+                <Link
+                  href={`/recipes?category=${category.id}`}
+                  className="block rounded-full border border-cream/25 px-2.5 py-0.5 text-xs font-medium text-cream/85 hover:bg-cream/10"
+                >
+                  {category.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </header>
 
-      <h2 className="mt-8 font-serif text-xl font-semibold text-ink">{t.recipes.ingredients}</h2>
-      <ul className="mt-3 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
-        {recipe.ingredients.map((ingredient) => (
-          <li key={ingredient.id} className="flex items-baseline justify-between gap-4 px-4 py-3 text-[15px]">
-            <span className="text-ink">{ingredient.name}</span>
-            {ingredient.quantity > 0 && (
-              <span className="shrink-0 font-medium tabular-nums text-terracotta-dark">
-                {ingredient.quantity} {ingredient.unit}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <RecipeLogCard
+        id={recipe.id}
+        rating={recipe.rating}
+        lastCookedLabel={lastCooked.label}
+        cookedToday={lastCooked.today}
+      />
+
+      <ScaledIngredients
+        servings={recipe.servings}
+        ingredients={recipe.ingredients.map(({ id, name, quantity, unit }) => ({ id, name, quantity, unit }))}
+      />
+
+      <NutritionCard id={recipe.id} nutrition={parseNutrition(recipe.nutrition)} />
 
       <h2 className="mt-8 font-serif text-xl font-semibold text-ink">{t.recipes.steps}</h2>
-      <ol className="mt-3 space-y-5 pb-4">
+      <ol className="mt-3 space-y-5 pb-16">
         {recipe.steps.map((step, index) => (
           <li key={step.id} className="flex gap-4">
             <span className="w-7 shrink-0 text-right font-serif text-2xl font-semibold leading-none text-terracotta">
@@ -103,6 +143,8 @@ export default async function RecipeDetailPage({
           </li>
         ))}
       </ol>
+
+      <RecipeChat context={{ type: "recipe", recipeId: recipe.id }} categories={categories} />
     </div>
   );
 }

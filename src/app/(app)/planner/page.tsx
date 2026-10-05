@@ -11,6 +11,7 @@ import {
   weekStartParam,
 } from "@/lib/week";
 import { PlannerBoard } from "@/components/PlannerBoard";
+import { getCategories } from "@/lib/categories";
 
 export default async function PlannerPage({
   searchParams,
@@ -18,7 +19,7 @@ export default async function PlannerPage({
   searchParams: Promise<{ week?: string }>;
 }) {
   const { week } = await searchParams;
-  const { id: userId } = await requireUser();
+  const { householdId } = await requireUser();
   const t = await getDictionary();
   const locale = t.meta.intlLocale;
 
@@ -27,17 +28,23 @@ export default async function PlannerPage({
   const prevWeek = weekStartParam(addDays(weekStart, -7));
   const nextWeek = weekStartParam(addDays(weekStart, 7));
 
-  const [recipes, mealPlans] = await Promise.all([
+  const [recipes, mealPlans, templates, categories] = await Promise.all([
     prisma.recipe.findMany({
-      where: { userId },
+      where: { householdId },
       orderBy: { title: "asc" },
       select: { id: true, title: true },
     }),
     prisma.mealPlan.findMany({
-      where: { userId, weekStartDate: weekStart },
-      orderBy: [{ dayOfWeek: "asc" }, { position: "asc" }],
-      select: { id: true, dayOfWeek: true, recipeId: true },
+      where: { householdId, weekStartDate: weekStart },
+      orderBy: [{ dayOfWeek: "asc" }, { slot: "asc" }, { position: "asc" }],
+      select: { id: true, dayOfWeek: true, slot: true, recipeId: true, isLeftover: true },
     }),
+    prisma.weekTemplate.findMany({
+      where: { householdId },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, name: true, entries: true },
+    }),
+    getCategories(householdId),
   ]);
 
   const days = t.planner.days.map((name, dayOfWeek) => ({
@@ -84,6 +91,12 @@ export default async function PlannerPage({
           weekStartIso={weekStartIso}
           days={days}
           recipes={recipes}
+          categories={categories}
+          templates={templates.map((tpl) => ({
+            id: tpl.id,
+            name: tpl.name,
+            mealCount: Array.isArray(tpl.entries) ? tpl.entries.length : 0,
+          }))}
           initialEntries={mealPlans}
         />
       )}

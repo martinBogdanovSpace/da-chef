@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChefHat } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
+import { nextPath, withNext } from "@/lib/nextPath";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 const inputClass =
@@ -35,7 +36,7 @@ export default function LoginPage() {
       setError(t.auth.invalidCredentials);
       return;
     }
-    router.push("/recipes");
+    router.push(nextPath());
     router.refresh();
   }
 
@@ -98,7 +99,13 @@ export default function LoginPage() {
 
         <p className="mt-6 text-center text-sm text-muted">
           {t.auth.noAccount}{" "}
-          <Link href="/signup" className="font-semibold text-terracotta hover:text-terracotta-dark">
+          <Link
+            href="/signup"
+            onClick={(e) => {
+              e.preventDefault();
+              router.push(withNext("/signup"));
+            }}
+            className="font-semibold text-terracotta hover:text-terracotta-dark">
             {t.auth.signUp}
           </Link>
         </p>

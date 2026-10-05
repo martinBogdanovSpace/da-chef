@@ -17,13 +17,18 @@ import {
 import { Plus, X } from "lucide-react";
 import { SortableStepRow } from "@/components/SortableStepRow";
 import { RecipeChat } from "@/components/RecipeChat";
+import { CategoryPicker } from "@/components/CategoryPicker";
 import { useT } from "@/lib/i18n/client";
 import type { RecipeFormValues } from "@/app/(app)/recipes/actions";
+import type { CategoryOption } from "@/lib/categories";
 
 type Props = {
   initialValues?: RecipeFormValues;
   onSubmit: (values: RecipeFormValues) => Promise<void>;
   submitLabel: string;
+  categories: CategoryOption[];
+  // Names the user has typed before, offered as autocomplete.
+  suggestions?: { ingredients: string[]; units: string[] };
 };
 
 const emptyIngredient = { name: "", quantity: 1, unit: "" };
@@ -39,7 +44,7 @@ function nextStepId() {
   return `step-${Date.now()}-${stepIdCounter}`;
 }
 
-export function RecipeForm({ initialValues, onSubmit, submitLabel }: Props) {
+export function RecipeForm({ initialValues, onSubmit, submitLabel, categories, suggestions }: Props) {
   const t = useT();
   const router = useRouter();
   const formId = useId();
@@ -48,6 +53,9 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel }: Props) {
   const [servings, setServings] = useState(initialValues?.servings ?? 4);
   const [prepTime, setPrepTime] = useState(initialValues?.prepTime ?? "");
   const [cookTime, setCookTime] = useState(initialValues?.cookTime ?? "");
+  const [categoryIds, setCategoryIds] = useState(initialValues?.categoryIds ?? []);
+  // Starts from the server's list; categories created from the picker are added here.
+  const [categoryList, setCategoryList] = useState(categories);
   const [ingredients, setIngredients] = useState(
     initialValues?.ingredients?.length ? initialValues.ingredients : [{ ...emptyIngredient }]
   );
@@ -100,6 +108,7 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel }: Props) {
         servings: Number(servings) || 1,
         prepTime: prepTime === "" ? null : Number(prepTime),
         cookTime: cookTime === "" ? null : Number(cookTime),
+        categoryIds,
         ingredients: cleanIngredients,
         steps: cleanSteps.map((s) => ({ instruction: s.instruction })),
       });
@@ -121,6 +130,7 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel }: Props) {
     setServings(recipe.servings);
     setPrepTime(recipe.prepTime ?? "");
     setCookTime(recipe.cookTime ?? "");
+    setCategoryIds(recipe.categoryIds);
     setIngredients(recipe.ingredients);
     setSteps(recipe.steps.map((s) => ({ id: nextStepId(), instruction: s.instruction })));
     setError(null);
@@ -134,6 +144,11 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel }: Props) {
     `Servings: ${servings}`,
     prepTime !== "" && `Prep time: ${prepTime} min`,
     cookTime !== "" && `Cook time: ${cookTime} min`,
+    categoryIds.length > 0 &&
+      `Categories: ${categoryList
+        .filter((c) => categoryIds.includes(c.id))
+        .map((c) => c.name)
+        .join(", ")}`,
     "Ingredients:",
     ...ingredients
       .filter((i) => i.name.trim())
@@ -146,7 +161,11 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel }: Props) {
 
   return (
     <>
-    <RecipeChat recipeDraft={recipeDraft} onUseRecipe={applyRecipe} />
+    <RecipeChat
+      context={{ type: "draft", draft: recipeDraft }}
+      categories={categoryList}
+      onUseRecipe={applyRecipe}
+    />
     <form onSubmit={handleSubmit} className="space-y-6 pb-24">
       <div>
         <label htmlFor={`${formId}-title`} className="block text-sm font-medium text-ink-soft">
@@ -214,6 +233,13 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel }: Props) {
         </div>
       </div>
 
+      <CategoryPicker
+        categories={categoryList}
+        value={categoryIds}
+        onChange={setCategoryIds}
+        onCreated={(category) => setCategoryList((list) => [...list, category])}
+      />
+
       <div>
         <div className="flex items-center justify-between">
           <label className="block text-sm font-medium text-ink-soft">{t.recipes.ingredients}</label>
@@ -249,6 +275,7 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel }: Props) {
                   next[index] = { ...next[index], unit: e.target.value };
                   setIngredients(next);
                 }}
+                list={`${formId}-units`}
                 className={`w-20 shrink-0 px-2 py-2 ${fieldBase}`}
                 placeholder={t.form.unitPlaceholder}
               />
@@ -259,6 +286,7 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel }: Props) {
                   next[index] = { ...next[index], name: e.target.value };
                   setIngredients(next);
                 }}
+                list={`${formId}-ingredients`}
                 className={`min-w-0 flex-1 px-3 py-2 ${fieldBase}`}
                 placeholder={t.form.ingredientPlaceholder}
               />
@@ -273,6 +301,12 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel }: Props) {
             </div>
           ))}
         </div>
+        <datalist id={`${formId}-ingredients`}>
+          {suggestions?.ingredients.map((name) => <option key={name} value={name} />)}
+        </datalist>
+        <datalist id={`${formId}-units`}>
+          {suggestions?.units.map((unit) => <option key={unit} value={unit} />)}
+        </datalist>
       </div>
 
       <div>

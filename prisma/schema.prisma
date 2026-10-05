@@ -8,36 +8,67 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Everything a family shares: recipes, categories, planner, shopping list, pantry.
+// Every user belongs to exactly one household; a new account starts with its own.
+model Household {
+  id         String   @id @default(cuid())
+  inviteCode String   @unique
+  createdAt  DateTime @default(now())
+
+  members            User[]
+  recipes            Recipe[]
+  categories         Category[]
+  mealPlans          MealPlan[]
+  shoppingListItems  ShoppingListItem[]
+  weekTemplates      WeekTemplate[]
+  pantryItems        PantryItem[]
+  ingredientSections IngredientSection[]
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
   passwordHash String
   name         String?
+  householdId  String
   createdAt    DateTime @default(now())
 
-  recipes           Recipe[]
-  mealPlans         MealPlan[]
-  shoppingListItems ShoppingListItem[]
+  household Household @relation(fields: [householdId], references: [id])
+  recipes   Recipe[]
+
+  @@index([householdId])
 }
 
 model Recipe {
-  id          String   @id @default(cuid())
-  userId      String
-  title       String
-  description String?
-  imageUrl    String?
-  servings    Int      @default(4)
-  prepTime    Int? // minutes
-  cookTime    Int? // minutes
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String    @id @default(cuid())
+  householdId  String
+  userId       String // who added it
+  title        String
+  description  String?
+  imageUrl     String?
+  servings     Int       @default(4)
+  prepTime     Int? // minutes
+  cookTime     Int? // minutes
+  favorite     Boolean   @default(false)
+  rating       Int? // 1-5
+  lastCookedAt DateTime?
+  // Public recipes can be opened by link and appear in Explore.
+  isPublic     Boolean   @default(false)
+  // Estimated per serving: { kcal, protein, fat, carbs }; cleared whenever the recipe changes.
+  nutrition    Json?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
+  household   Household    @relation(fields: [householdId], references: [id], onDelete: Cascade)
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   ingredients Ingredient[]
   steps       Step[]
   mealPlans   MealPlan[]
+  categories  Category[]
 
+  @@index([householdId])
   @@index([userId])
+  @@index([isPublic])
 }
 
 model Ingredient {
@@ -63,31 +94,96 @@ model Step {
   @@index([recipeId])
 }
 
-// One row per recipe planned on a given day; a day can hold several rows.
+// The household's recipe categories; a new household starts with a default set it can rename or delete.
+model Category {
+  id          String   @id @default(cuid())
+  householdId String
+  name        String
+  position    Int      @default(0)
+  // The planner fills breakfast slots from this category; a flag rather than a name so renaming keeps it.
+  isBreakfast Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  recipes   Recipe[]
+
+  @@index([householdId])
+}
+
+// One row per recipe planned in a meal slot of a day; a slot can hold several rows.
 model MealPlan {
   id            String   @id @default(cuid())
-  userId        String
+  householdId   String
   weekStartDate DateTime // normalized to the Monday of that week, at 00:00
   dayOfWeek     Int // 0 = Monday ... 6 = Sunday
   recipeId      String
-  position      Int      @default(0) // display order within the day
+  slot          Int      @default(2) // 0 = breakfast, 1 = lunch, 2 = dinner
+  position      Int      @default(0) // display order within the slot
+  isLeftover    Boolean  @default(false) // eaten from an earlier cooking, so left out of the shopping list
 
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  recipe    Recipe    @relation(fields: [recipeId], references: [id], onDelete: Cascade)
 
-  @@index([userId, weekStartDate, dayOfWeek])
+  @@index([householdId, weekStartDate, dayOfWeek])
 }
 
 model ShoppingListItem {
   id            String   @id @default(cuid())
-  userId        String
+  householdId   String
   weekStartDate DateTime
   name          String
   quantity      Float
   unit          String
+  section       String   @default("other") // store section key, see lib/storeSections
   checked       Boolean  @default(false)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
-  @@index([userId, weekStartDate])
+  @@index([householdId, weekStartDate])
+}
+
+// A saved week plan that can be applied to any week.
+model WeekTemplate {
+  id          String   @id @default(cuid())
+  householdId String
+  name        String
+  entries     Json // [{ dayOfWeek, slot, recipeId, isLeftover }]
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId])
+}
+
+// Things the household always has at home; left out when the shopping list is generated.
+model PantryItem {
+  id          String   @id @default(cuid())
+  householdId String
+  name        String // lowercase, trimmed
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, name])
+}
+
+// Remembered store section per ingredient name, so each name is classified (by the LLM or by hand) once.
+model IngredientSection {
+  householdId String
+  name        String // lowercase, trimmed
+  section     String
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@id([householdId, name])
+}
+
+// One row per rate-limited request (chat, AI actions); counted over the last minute.
+// Kept in the database so the limit holds across Vercel's server instances.
+model RateLimitHit {
+  id        String   @id @default(cuid())
+  key       String // e.g. "chat:<userId>"
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
 }

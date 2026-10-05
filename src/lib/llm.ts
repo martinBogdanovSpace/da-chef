@@ -65,3 +65,36 @@ export async function streamChat(messages: ChatMessage[]): Promise<ReadableStrea
     })
   );
 }
+
+// One-shot request for a JSON object (classification, estimates, plans). Returns the parsed object,
+// or throws if the reply isn't JSON. The prompt must ask for a single JSON object.
+export async function completeJson(messages: ChatMessage[], maxTokens = 2000): Promise<unknown> {
+  const isGroq = BASE_URL === GROQ_URL;
+  const res = await fetch(`${BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      messages,
+      temperature: 0.2,
+      max_tokens: maxTokens,
+      response_format: { type: "json_object" },
+      ...(isGroq ? { reasoning_effort: "low" } : {}),
+    }),
+  });
+
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`LLM request failed (${res.status}): ${detail.slice(0, 300)}`);
+  }
+
+  const content: string = (await res.json()).choices?.[0]?.message?.content ?? "";
+  // Tolerate code fences or stray text around the object.
+  const start = content.indexOf("{");
+  const end = content.lastIndexOf("}");
+  if (start === -1 || end < start) throw new Error("LLM reply was not JSON");
+  return JSON.parse(content.slice(start, end + 1));
+}

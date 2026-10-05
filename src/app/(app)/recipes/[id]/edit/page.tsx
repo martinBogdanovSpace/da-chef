@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getDictionary } from "@/lib/i18n/server";
+import { getRecipeSuggestions } from "@/lib/recipeSuggestions";
+import { getCategories } from "@/lib/categories";
 import { RecipeForm } from "@/components/RecipeForm";
 import { updateRecipe, type RecipeFormValues } from "../../actions";
 
@@ -14,10 +16,14 @@ export default async function EditRecipePage({
   const user = await requireUser();
   const recipe = await prisma.recipe.findUnique({
     where: { id },
-    include: { ingredients: true, steps: { orderBy: { order: "asc" } } },
+    include: {
+      ingredients: true,
+      steps: { orderBy: { order: "asc" } },
+      categories: { select: { id: true } },
+    },
   });
 
-  if (!recipe || recipe.userId !== user.id) {
+  if (!recipe || recipe.householdId !== user.householdId) {
     notFound();
   }
 
@@ -27,6 +33,7 @@ export default async function EditRecipePage({
     servings: recipe.servings,
     prepTime: recipe.prepTime,
     cookTime: recipe.cookTime,
+    categoryIds: recipe.categories.map((c) => c.id),
     ingredients: recipe.ingredients.map((i) => ({
       name: i.name,
       quantity: i.quantity,
@@ -36,6 +43,10 @@ export default async function EditRecipePage({
   };
 
   const t = await getDictionary();
+  const [suggestions, categories] = await Promise.all([
+    getRecipeSuggestions(user.householdId, t),
+    getCategories(user.householdId),
+  ]);
 
   return (
     <div className="mx-auto max-w-lg px-4 pt-8">
@@ -45,6 +56,8 @@ export default async function EditRecipePage({
           initialValues={initialValues}
           onSubmit={updateRecipe.bind(null, id)}
           submitLabel={t.recipes.saveChanges}
+          categories={categories}
+          suggestions={suggestions}
         />
       </div>
     </div>

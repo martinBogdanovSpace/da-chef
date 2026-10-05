@@ -4,8 +4,11 @@ import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getDictionary } from "@/lib/i18n/server";
 import { addDays, formatWeekRange, parseWeekStartParam, weekStartParam } from "@/lib/week";
-import { ShoppingListItemRow } from "@/components/ShoppingListItemRow";
+import { itemKey } from "@/lib/storeSections";
+import { ShoppingList } from "@/components/ShoppingList";
 import { AddShoppingItemForm } from "@/components/AddShoppingItemForm";
+import { PendingButton } from "@/components/PendingButton";
+import { LiveRefresh } from "@/components/LiveRefresh";
 import { generateShoppingList, clearShoppingList } from "./actions";
 
 export default async function ShoppingListPage({
@@ -14,22 +17,36 @@ export default async function ShoppingListPage({
   searchParams: Promise<{ week?: string }>;
 }) {
   const { week } = await searchParams;
-  const { id: userId } = await requireUser();
+  const { householdId } = await requireUser();
   const t = await getDictionary();
 
   const weekStart = parseWeekStartParam(week);
   const weekStartIso = weekStartParam(weekStart);
   const prevWeek = weekStartParam(addDays(weekStart, -7));
   const nextWeek = weekStartParam(addDays(weekStart, 7));
+  const rangeLabel = formatWeekRange(weekStart, t.meta.intlLocale);
 
-  const items = await prisma.shoppingListItem.findMany({
-    where: { userId, weekStartDate: weekStart },
-    orderBy: [{ checked: "asc" }, { name: "asc" }],
-  });
+  const [items, pantry, planned] = await Promise.all([
+    prisma.shoppingListItem.findMany({
+      where: { householdId, weekStartDate: weekStart },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, quantity: true, unit: true, section: true, checked: true },
+    }),
+    prisma.pantryItem.findMany({ where: { householdId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.ingredient.findMany({
+      where: { recipe: { mealPlans: { some: { householdId, weekStartDate: weekStart, isLeftover: false } } } },
+      select: { name: true },
+    }),
+  ]);
   const remaining = items.filter((i) => !i.checked).length;
+
+  // Pantry items this week's recipes call for, which the generated list leaves out.
+  const pantryKeys = new Set(pantry.map((p) => p.name));
+  const skipped = [...new Set(planned.map((i) => itemKey(i.name)).filter((key) => pantryKeys.has(key)))];
 
   return (
     <div className="mx-auto max-w-lg px-4 pt-8">
+      <LiveRefresh />
       <div className="flex items-baseline justify-between">
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">{t.shopping.title}</h1>
         {items.length > 0 && (
@@ -47,7 +64,7 @@ export default async function ShoppingListPage({
         >
           <ChevronLeft className="h-5 w-5" />
         </Link>
-        <p className="text-sm font-semibold text-ink-soft">{formatWeekRange(weekStart, t.meta.intlLocale)}</p>
+        <p className="text-sm font-semibold text-ink-soft">{rangeLabel}</p>
         <Link
           href={`/shopping-list?week=${nextWeek}`}
           aria-label={t.planner.nextWeek}
@@ -59,13 +76,13 @@ export default async function ShoppingListPage({
 
       <div className="mt-4 flex gap-2">
         <form action={generateShoppingList.bind(null, weekStartIso)} className="flex-1">
-          <button
-            type="submit"
+          <PendingButton
+            pendingLabel={t.shopping.generating}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-forest py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-forest-dark"
           >
             <RefreshCw className="h-4 w-4" />
             {t.shopping.generate}
-          </button>
+          </PendingButton>
         </form>
         {items.length > 0 && (
           <form action={clearShoppingList.bind(null, weekStartIso)}>
@@ -79,26 +96,15 @@ export default async function ShoppingListPage({
         )}
       </div>
 
+      {skipped.length > 0 && items.length > 0 && (
+        <p className="mt-2 text-xs text-subtle">{t.shopping.skipped(skipped.join(", "))}</p>
+      )}
+
       <div className="mt-4">
         <AddShoppingItemForm weekStartIso={weekStartIso} />
       </div>
 
-      {items.length === 0 ? (
-        <p className="mt-10 text-center text-sm text-muted">{t.shopping.empty}</p>
-      ) : (
-        <ul className="mt-4 space-y-2">
-          {items.map((item) => (
-            <ShoppingListItemRow
-              key={item.id}
-              id={item.id}
-              name={item.name}
-              quantity={item.quantity}
-              unit={item.unit}
-              checked={item.checked}
-            />
-          ))}
-        </ul>
-      )}
+      <ShoppingList items={items} pantry={pantry} rangeLabel={rangeLabel} />
     </div>
   );
 }

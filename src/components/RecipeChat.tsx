@@ -1,20 +1,39 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BookmarkPlus, ChefHat, ClipboardList, MessageCircle, Send, X } from "lucide-react";
+import Link from "next/link";
+import { BookmarkPlus, BookOpen, ChefHat, ClipboardList, MessageCircle, Send, X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { extractRecipe, visibleText } from "@/lib/recipeBlock";
 import { createRecipe, type RecipeFormValues } from "@/app/(app)/recipes/actions";
+import type { CategoryOption } from "@/lib/categories";
+import type { ChatContext } from "@/lib/chatPrompt";
 
 type Message = { role: "user" | "assistant"; content: string };
 
 type Props = {
-  recipeDraft: string;
-  onUseRecipe: (recipe: RecipeFormValues) => boolean;
+  context: ChatContext;
+  categories: CategoryOption[];
+  // Only in the recipe form: fills the form with a recipe from the chat.
+  onUseRecipe?: (recipe: RecipeFormValues) => boolean;
+  // In cookbook mode: recipes the answer mentions get a link.
+  recipes?: { id: string; title: string }[];
 };
 
-export function RecipeChat({ recipeDraft, onUseRecipe }: Props) {
+export function RecipeChat({ context, categories, onUseRecipe, recipes = [] }: Props) {
   const t = useT();
+  const copy =
+    context.type === "recipe"
+      ? t.chat.recipeMode
+      : context.type === "library"
+        ? t.chat.libraryMode
+        : {
+            open: t.chat.open,
+            subtitle: t.chat.subtitle,
+            intro: t.chat.intro,
+            suggestions: t.chat.suggestions,
+            prefill: t.chat.recipePrompt,
+          };
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -61,7 +80,7 @@ export function RecipeChat({ recipeDraft, onUseRecipe }: Props) {
         // The model doesn't need its own machine-readable copies back; send only what the reader saw.
         body: JSON.stringify({
           messages: history.map((m) => (m.role === "assistant" ? { ...m, content: visibleText(m.content) } : m)),
-          recipeDraft,
+          context,
         }),
         signal: controller.signal,
       });
@@ -110,7 +129,7 @@ export function RecipeChat({ recipeDraft, onUseRecipe }: Props) {
         className="fixed bottom-24 right-4 z-30 flex items-center gap-2 rounded-full bg-terracotta py-3 pl-4 pr-5 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(142,53,34,0.35)] hover:bg-terracotta-dark"
       >
         <MessageCircle className="h-5 w-5" />
-        {t.chat.open}
+        {copy.open}
       </button>
 
       {open && (
@@ -122,8 +141,8 @@ export function RecipeChat({ recipeDraft, onUseRecipe }: Props) {
                   <ChefHat className="h-4 w-4" />
                 </span>
                 <div>
-                  <p className="text-sm font-semibold text-ink">{t.chat.open}</p>
-                  <p className="text-xs text-subtle">{t.chat.subtitle}</p>
+                  <p className="text-sm font-semibold text-ink">{copy.open}</p>
+                  <p className="text-xs text-subtle">{copy.subtitle}</p>
                 </div>
               </div>
               <button
@@ -139,8 +158,8 @@ export function RecipeChat({ recipeDraft, onUseRecipe }: Props) {
             <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
               {messages.length === 0 && (
                 <div className="space-y-2">
-                  <p className="text-sm text-muted">{t.chat.intro}</p>
-                  {t.chat.suggestions.map((s) => (
+                  <p className="text-sm text-muted">{copy.intro}</p>
+                  {copy.suggestions.map((s) => (
                     <button
                       key={s}
                       type="button"
@@ -152,10 +171,10 @@ export function RecipeChat({ recipeDraft, onUseRecipe }: Props) {
                   ))}
                   <button
                     type="button"
-                    onClick={() => prefill(t.chat.recipePrompt)}
+                    onClick={() => prefill(copy.prefill)}
                     className="block w-full rounded-xl border border-dashed border-terracotta-300 bg-terracotta-50 px-3 py-2 text-left text-sm text-terracotta-dark hover:bg-terracotta-100"
                   >
-                    {t.chat.recipePrompt.trimEnd()} …
+                    {copy.prefill.trimEnd()} …
                   </button>
                 </div>
               )}
@@ -164,7 +183,12 @@ export function RecipeChat({ recipeDraft, onUseRecipe }: Props) {
                 const isUser = m.role === "user";
                 const finished = !(streaming && i === messages.length - 1);
                 const text = isUser ? m.content : visibleText(m.content);
-                const recipe = !isUser && finished ? extractRecipe(m.content) : null;
+                const recipe = !isUser && finished ? extractRecipe(m.content, categories) : null;
+                const lowerText = text.toLocaleLowerCase();
+                const mentioned =
+                  !isUser && finished && context.type === "library"
+                    ? recipes.filter((r) => lowerText.includes(r.title.toLocaleLowerCase()))
+                    : [];
 
                 return (
                   <div key={i} className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}>
@@ -176,6 +200,24 @@ export function RecipeChat({ recipeDraft, onUseRecipe }: Props) {
                       {text || <span className="text-subtle">{t.chat.thinking}</span>}
                     </div>
 
+                    {mentioned.length > 0 && (
+                      <div className="mt-2 w-[85%]">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-subtle">{t.chat.mentioned}</p>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {mentioned.map((r) => (
+                            <Link
+                              key={r.id}
+                              href={`/recipes/${r.id}`}
+                              className="flex items-center gap-1.5 rounded-full border border-forest-100 bg-forest-50 px-3 py-1.5 text-sm font-medium text-forest hover:bg-forest-100"
+                            >
+                              <BookOpen className="h-3.5 w-3.5" />
+                              {r.title}
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {recipe && (
                       <div className="mt-2 w-[85%] rounded-2xl border border-terracotta-200 bg-terracotta-50 p-3">
                         <p className="text-xs font-semibold uppercase tracking-wide text-terracotta-dark">
@@ -186,16 +228,18 @@ export function RecipeChat({ recipeDraft, onUseRecipe }: Props) {
                           {t.recipes.counts(recipe.ingredients.length, recipe.steps.length)}
                         </p>
                         <div className="mt-3 flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (onUseRecipe(recipe)) setOpen(false);
-                            }}
-                            className="flex items-center gap-1.5 rounded-xl bg-forest px-3 py-2 text-sm font-semibold text-white hover:bg-forest-dark"
-                          >
-                            <ClipboardList className="h-4 w-4" />
-                            {t.chat.fillForm}
-                          </button>
+                          {onUseRecipe && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onUseRecipe(recipe)) setOpen(false);
+                              }}
+                              className="flex items-center gap-1.5 rounded-xl bg-forest px-3 py-2 text-sm font-semibold text-white hover:bg-forest-dark"
+                            >
+                              <ClipboardList className="h-4 w-4" />
+                              {t.chat.fillForm}
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={savingIndex !== null}

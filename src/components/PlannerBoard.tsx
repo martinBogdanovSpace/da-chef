@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import Link from "next/link";
 import {
   DndContext,
   DragOverlay,
@@ -8,21 +9,41 @@ import {
   type DragStartEvent,
   MouseSensor,
   TouchSensor,
+  pointerWithin,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { Dices, GripVertical, Shuffle, X } from "lucide-react";
 import {
+  BookOpen,
+  CalendarRange,
+  Dices,
+  GripVertical,
+  Repeat,
+  Shuffle,
+  Trash2,
+  Undo2,
+  X,
+} from "lucide-react";
+import {
+  addLeftoversNextDay,
   addRecipeToDay,
+  moveMealPlanEntry,
+  planWeekWithAi,
   randomizeDay,
   randomizeWeek,
   removeMealPlanEntry,
+  setLeftover,
   type PlannedEntry,
+  type RandomResult,
 } from "@/app/(app)/planner/actions";
 import { useT } from "@/lib/i18n/client";
+import { SLOTS, DEFAULT_RANDOM_OPTIONS, parseRandomOptions, type RandomOptions } from "@/lib/mealRandom";
 import { getWeekStart, weekStartParam } from "@/lib/week";
+import { Sheet } from "@/components/Sheet";
+import { RandomMenuSheet, WeekMenuSheet, type TemplateSummary } from "@/components/PlannerMenus";
+import type { CategoryOption } from "@/lib/categories";
 
 // Which day of the shown week is "today" in the viewer's own timezone, or null if it's another week.
 function todayInWeek(weekStartIso: string): number | null {
@@ -34,19 +55,53 @@ function todayInWeek(weekStartIso: string): number | null {
 
 const noopSubscribe = () => () => {};
 
+const OPTIONS_STORAGE_KEY = "dachef.randomOptions";
+
+// Remembered per browser; only read in event handlers and the (initially closed) sheet,
+// so the server render never depends on it.
+function loadRandomOptions(): RandomOptions {
+  if (typeof window === "undefined") return DEFAULT_RANDOM_OPTIONS;
+  try {
+    const stored = window.localStorage.getItem(OPTIONS_STORAGE_KEY);
+    return stored ? parseRandomOptions(JSON.parse(stored)) : DEFAULT_RANDOM_OPTIONS;
+  } catch {
+    return DEFAULT_RANDOM_OPTIONS;
+  }
+}
+
+function saveRandomOptions(options: RandomOptions) {
+  try {
+    window.localStorage.setItem(OPTIONS_STORAGE_KEY, JSON.stringify(options));
+  } catch {
+    // Storage can be unavailable (private mode); the options just won't be remembered.
+  }
+}
+
 type Recipe = { id: string; title: string };
+type Cell = { dayOfWeek: number; slot: number };
+type DragData = { recipe: Recipe } | { entry: PlannedEntry; title: string };
 
 type Props = {
   weekStartIso: string;
   days: { dayOfWeek: number; name: string; dateLabel: string }[];
   recipes: Recipe[];
+  categories: CategoryOption[];
+  templates: TemplateSummary[];
   initialEntries: PlannedEntry[];
 };
 
-export function PlannerBoard({ weekStartIso, days, recipes, initialEntries }: Props) {
+export function PlannerBoard({ weekStartIso, days, recipes, categories, templates, initialEntries }: Props) {
   const t = useT();
   const [entries, setEntries] = useState(initialEntries);
-  const [activeRecipe, setActiveRecipe] = useState<Recipe | null>(null);
+  const [dragTitle, setDragTitle] = useState<string | null>(null);
+  const [openEntryId, setOpenEntryId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<"random" | "week" | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [storedOptions, setOptions] = useState(loadRandomOptions);
+  // A remembered category filter may point at a category that has since been deleted.
+  const options = categories.some((c) => c.id === storedOptions.categoryId)
+    ? storedOptions
+    : { ...storedOptions, categoryId: null };
   const [isPending, startTransition] = useTransition();
   // Stable across server and client, so dnd-kit's generated aria ids hydrate cleanly.
   const dndId = useId();
@@ -58,78 +113,153 @@ export function PlannerBoard({ weekStartIso, days, recipes, initialEntries }: Pr
   );
 
   const titleById = useMemo(() => new Map(recipes.map((r) => [r.id, r.title])), [recipes]);
+  const titleOf = (recipeId: string) => titleById.get(recipeId) ?? t.planner.recipeFallback;
+  const openEntry = entries.find((e) => e.id === openEntryId) ?? null;
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } })
   );
 
-  function handleDragStart(event: DragStartEvent) {
-    const recipe = event.active.data.current?.recipe as Recipe | undefined;
-    setActiveRecipe(recipe ?? null);
+  function updateOptions(next: RandomOptions) {
+    setOptions(next);
+    saveRandomOptions(next);
   }
 
-  function handleDragEnd(event: DragEndEvent) {
-    setActiveRecipe(null);
-    const recipe = event.active.data.current?.recipe as Recipe | undefined;
-    const dayOfWeek = event.over?.data.current?.dayOfWeek as number | undefined;
-    if (!recipe || dayOfWeek === undefined) return;
-
-    const tempId = `temp-${Date.now()}`;
-    setEntries((current) => [...current, { id: tempId, dayOfWeek, recipeId: recipe.id }]);
-
+  // Runs a server action; on failure restores the previous entries and shows an error.
+  function run(action: () => Promise<void>, previous = entries) {
+    setNotice(null);
     startTransition(async () => {
       try {
-        const saved = await addRecipeToDay(weekStartIso, dayOfWeek, recipe.id);
-        setEntries((current) => current.map((e) => (e.id === tempId ? saved : e)));
+        await action();
       } catch {
-        setEntries((current) => current.filter((e) => e.id !== tempId));
+        setEntries(previous);
+        setNotice(t.common.somethingWrong);
       }
     });
   }
 
+  function applyRandomResult(result: RandomResult) {
+    setEntries(result.entries);
+    if (result.unfilled > 0) setNotice(t.planner.unfilled(result.unfilled));
+  }
+
+  function handleDragStart(event: DragStartEvent) {
+    const data = event.active.data.current as DragData | undefined;
+    setDragTitle(data ? ("recipe" in data ? data.recipe.title : data.title) : null);
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    setDragTitle(null);
+    const data = event.active.data.current as DragData | undefined;
+    const target = event.over?.data.current as Cell | undefined;
+    if (!data || !target) return;
+    const { dayOfWeek, slot } = target;
+
+    if ("recipe" in data) {
+      const tempId = `temp-${Date.now()}`;
+      const recipeId = data.recipe.id;
+      const previous = entries;
+      setEntries([...entries, { id: tempId, dayOfWeek, slot, recipeId, isLeftover: false }]);
+      run(async () => {
+        const saved = await addRecipeToDay(weekStartIso, dayOfWeek, slot, recipeId);
+        setEntries((current) => current.map((e) => (e.id === tempId ? saved : e)));
+      }, previous);
+      return;
+    }
+
+    const { entry } = data;
+    if (entry.dayOfWeek === dayOfWeek && entry.slot === slot) return;
+    const previous = entries;
+    // Moved entries go to the end of their new slot, like on the server.
+    setEntries([...entries.filter((e) => e.id !== entry.id), { ...entry, dayOfWeek, slot }]);
+    run(async () => {
+      const moved = await moveMealPlanEntry(entry.id, dayOfWeek, slot);
+      setEntries((current) => current.map((e) => (e.id === moved.id ? moved : e)));
+    }, previous);
+  }
+
   function handleRemove(id: string) {
-    setEntries((current) => current.filter((e) => e.id !== id));
-    startTransition(() => removeMealPlanEntry(id));
+    const previous = entries;
+    setEntries(entries.filter((e) => e.id !== id));
+    setOpenEntryId(null);
+    run(() => removeMealPlanEntry(id), previous);
+  }
+
+  function handleLeftoversNextDay(id: string) {
+    setOpenEntryId(null);
+    run(async () => {
+      const leftover = await addLeftoversNextDay(id);
+      setEntries((current) => [...current, leftover]);
+    });
+  }
+
+  function handleToggleLeftover(entry: PlannedEntry) {
+    const previous = entries;
+    setEntries(entries.map((e) => (e.id === entry.id ? { ...e, isLeftover: !e.isLeftover } : e)));
+    setOpenEntryId(null);
+    run(async () => {
+      await setLeftover(entry.id, !entry.isLeftover);
+    }, previous);
   }
 
   function handleRandomizeDay(dayOfWeek: number) {
-    startTransition(async () => {
-      const entry = await randomizeDay(weekStartIso, dayOfWeek);
-      if (!entry) return;
-      setEntries((current) => [...current.filter((e) => e.dayOfWeek !== dayOfWeek), entry]);
-    });
+    run(async () => applyRandomResult(await randomizeDay(weekStartIso, dayOfWeek, options)));
   }
 
-  function handleRandomizeWeek() {
-    if (entries.length > 0 && !confirm(t.planner.confirmRandomizeWeek)) return;
-    startTransition(async () => {
-      setEntries(await randomizeWeek(weekStartIso));
-    });
+  // Returns an error to show in the sheet, or null once the plan is applied (and the sheet closed).
+  async function handlePlanAi(wish: string): Promise<string | null> {
+    setNotice(null);
+    try {
+      const result = await planWeekWithAi(weekStartIso, wish, options);
+      if ("error" in result) return t.planner.aiErrors[result.error];
+      applyRandomResult(result);
+      setMenu(null);
+      return null;
+    } catch {
+      return t.common.somethingWrong;
+    }
+  }
+
+  function handleFillWeek() {
+    setMenu(null);
+    run(async () => applyRandomResult(await randomizeWeek(weekStartIso, options)));
   }
 
   return (
     <DndContext
       id={dndId}
       sensors={sensors}
+      collisionDetection={pointerWithin}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => setActiveRecipe(null)}
+      onDragCancel={() => setDragTitle(null)}
     >
       <div className="sticky top-0 z-20 -mx-4 border-b border-line bg-cream/95 px-4 pb-3 pt-3 backdrop-blur">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold uppercase tracking-wide text-subtle">
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-subtle">
             {t.planner.dragHint}
           </p>
-          <button
-            type="button"
-            onClick={handleRandomizeWeek}
-            disabled={isPending}
-            className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-terracotta hover:bg-terracotta-50 disabled:opacity-50"
-          >
-            <Shuffle className="h-3.5 w-3.5" />
-            {t.planner.randomizeWeek}
-          </button>
+          <div className="flex shrink-0 gap-1">
+            <button
+              type="button"
+              onClick={() => setMenu("random")}
+              disabled={isPending}
+              className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-terracotta hover:bg-terracotta-50 disabled:opacity-50"
+            >
+              <Shuffle className="h-3.5 w-3.5" />
+              {t.planner.randomize}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMenu("week")}
+              disabled={isPending}
+              className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-forest hover:bg-forest-50 disabled:opacity-50"
+            >
+              <CalendarRange className="h-3.5 w-3.5" />
+              {t.planner.weekMenu}
+            </button>
+          </div>
         </div>
         <div className="mt-2 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
           {recipes.map((recipe) => (
@@ -138,17 +268,33 @@ export function PlannerBoard({ weekStartIso, days, recipes, initialEntries }: Pr
         </div>
       </div>
 
+      {notice && (
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-terracotta-200 bg-terracotta-50 px-3 py-2 text-sm text-terracotta-dark">
+          <p className="flex-1">{notice}</p>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label={t.planner.close}
+            className="rounded p-0.5 hover:bg-terracotta-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       <div className="mt-4 space-y-3">
         {days.map((day) => (
-          <DayDropZone
+          <DayCard
             key={day.dayOfWeek}
             dayOfWeek={day.dayOfWeek}
             name={day.name}
             dateLabel={day.dateLabel}
             isToday={today === day.dayOfWeek}
             entries={entries.filter((e) => e.dayOfWeek === day.dayOfWeek)}
-            titleById={titleById}
+            titleOf={titleOf}
+            dragging={dragTitle !== null}
             disabled={isPending}
+            onOpen={setOpenEntryId}
             onRemove={handleRemove}
             onRandomize={() => handleRandomizeDay(day.dayOfWeek)}
           />
@@ -156,11 +302,82 @@ export function PlannerBoard({ weekStartIso, days, recipes, initialEntries }: Pr
       </div>
 
       <DragOverlay dropAnimation={null}>
-        {activeRecipe ? <ChipBody title={activeRecipe.title} floating /> : null}
+        {dragTitle ? <ChipBody title={dragTitle} floating /> : null}
       </DragOverlay>
+
+      {openEntry && (
+        <Sheet
+          title={titleOf(openEntry.recipeId)}
+          subtitle={`${days[openEntry.dayOfWeek].name} · ${t.planner.slots[openEntry.slot]}${
+            openEntry.isLeftover ? ` · ${t.planner.leftovers}` : ""
+          }`}
+          onClose={() => setOpenEntryId(null)}
+        >
+          <div className="space-y-2">
+            <Link href={`/recipes/${openEntry.recipeId}`} className={sheetActionClass}>
+              <BookOpen className="h-5 w-5 text-forest" />
+              {t.planner.openRecipe}
+            </Link>
+            {!openEntry.isLeftover && openEntry.dayOfWeek < 6 && (
+              <button
+                type="button"
+                onClick={() => handleLeftoversNextDay(openEntry.id)}
+                className={sheetActionClass}
+              >
+                <Repeat className="h-5 w-5 text-forest" />
+                {t.planner.leftoversNextDay}
+              </button>
+            )}
+            <button type="button" onClick={() => handleToggleLeftover(openEntry)} className={sheetActionClass}>
+              {openEntry.isLeftover ? (
+                <Undo2 className="h-5 w-5 text-forest" />
+              ) : (
+                <Repeat className="h-5 w-5 text-forest" />
+              )}
+              {openEntry.isLeftover ? t.planner.unmarkLeftover : t.planner.markLeftover}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleRemove(openEntry.id)}
+              className={`${sheetActionClass} text-terracotta-dark`}
+            >
+              <Trash2 className="h-5 w-5" />
+              {t.planner.removeFromDay}
+            </button>
+          </div>
+          <p className="mt-3 text-xs text-subtle">{t.planner.leftoverHint}</p>
+        </Sheet>
+      )}
+
+      {menu === "random" && (
+        <RandomMenuSheet
+          options={options}
+          categories={categories}
+          onChange={updateOptions}
+          onFill={handleFillWeek}
+          onPlanAi={handlePlanAi}
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {menu === "week" && (
+        <WeekMenuSheet
+          weekStartIso={weekStartIso}
+          hasEntries={entries.length > 0}
+          templates={templates}
+          onEntries={(next) => {
+            setEntries(next);
+            setMenu(null);
+          }}
+          onError={() => setNotice(t.common.somethingWrong)}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </DndContext>
   );
 }
+
+const sheetActionClass =
+  "flex w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left text-[15px] font-medium text-ink-soft hover:bg-cream";
 
 function ChipBody({ title, floating = false }: { title: string; floating?: boolean }) {
   return (
@@ -180,7 +397,7 @@ function ChipBody({ title, floating = false }: { title: string; floating?: boole
 function DraggableRecipeChip({ recipe }: { recipe: Recipe }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `recipe-${recipe.id}`,
-    data: { recipe },
+    data: { recipe } satisfies DragData,
   });
 
   return (
@@ -196,41 +413,39 @@ function DraggableRecipeChip({ recipe }: { recipe: Recipe }) {
   );
 }
 
-type DayDropZoneProps = {
+type DayCardProps = {
   dayOfWeek: number;
   name: string;
   dateLabel: string;
   isToday: boolean;
   entries: PlannedEntry[];
-  titleById: Map<string, string>;
+  titleOf: (recipeId: string) => string;
+  dragging: boolean;
   disabled: boolean;
+  onOpen: (id: string) => void;
   onRemove: (id: string) => void;
   onRandomize: () => void;
 };
 
-function DayDropZone({
+function DayCard({
   dayOfWeek,
   name,
   dateLabel,
   isToday,
   entries,
-  titleById,
+  titleOf,
+  dragging,
   disabled,
+  onOpen,
   onRemove,
   onRandomize,
-}: DayDropZoneProps) {
+}: DayCardProps) {
   const t = useT();
-  const { setNodeRef, isOver } = useDroppable({ id: `day-${dayOfWeek}`, data: { dayOfWeek } });
 
   return (
     <div
-      ref={setNodeRef}
-      className={`rounded-2xl border bg-surface p-4 shadow-[0_1px_3px_rgba(60,45,25,0.06)] transition ${
-        isOver
-          ? "border-terracotta ring-2 ring-terracotta-200"
-          : isToday
-            ? "border-forest ring-1 ring-forest"
-            : "border-line"
+      className={`rounded-2xl border bg-surface px-4 pb-2 pt-3 shadow-[0_1px_3px_rgba(60,45,25,0.06)] ${
+        isToday ? "border-forest ring-1 ring-forest" : "border-line"
       }`}
     >
       <div className="flex items-center justify-between">
@@ -255,35 +470,121 @@ function DayDropZone({
         </button>
       </div>
 
+      <div className="mt-1 divide-y divide-line">
+        {SLOTS.map((slot) => (
+          <SlotRow
+            key={slot}
+            dayOfWeek={dayOfWeek}
+            slot={slot}
+            entries={entries.filter((e) => e.slot === slot)}
+            titleOf={titleOf}
+            dragging={dragging}
+            onOpen={onOpen}
+            onRemove={onRemove}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type SlotRowProps = {
+  dayOfWeek: number;
+  slot: number;
+  entries: PlannedEntry[];
+  titleOf: (recipeId: string) => string;
+  dragging: boolean;
+  onOpen: (id: string) => void;
+  onRemove: (id: string) => void;
+};
+
+function SlotRow({ dayOfWeek, slot, entries, titleOf, dragging, onOpen, onRemove }: SlotRowProps) {
+  const t = useT();
+  const { setNodeRef, isOver } = useDroppable({
+    id: `cell-${dayOfWeek}-${slot}`,
+    data: { dayOfWeek, slot } satisfies Cell,
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`-mx-2 flex items-start gap-3 rounded-lg px-2 py-2 transition ${
+        isOver ? "bg-terracotta-50 ring-2 ring-terracotta-200" : ""
+      }`}
+    >
+      <p className="w-[4.5rem] shrink-0 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-subtle">
+        {t.planner.slots[slot]}
+      </p>
       {entries.length === 0 ? (
         <div
-          className={`mt-3 rounded-xl border-2 border-dashed py-3 text-center text-sm ${
-            isOver ? "border-terracotta-300 bg-terracotta-50 text-terracotta-dark" : "border-line text-subtle"
+          className={`flex min-h-8 flex-1 items-center rounded-lg text-sm ${
+            dragging ? "justify-center border border-dashed border-line-strong text-subtle" : "text-faint"
           }`}
         >
-          {t.planner.dropHere}
+          {dragging ? t.planner.dropHere : "—"}
         </div>
       ) : (
-        <ul className="mt-3 flex flex-wrap gap-2">
+        <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
           {entries.map((entry) => (
-            <li
+            <PlannedChip
               key={entry.id}
-              className="flex items-center gap-1 rounded-full bg-terracotta-50 py-1.5 pl-3.5 pr-1.5 text-sm font-medium text-terracotta-dark ring-1 ring-terracotta-200"
-            >
-              {titleById.get(entry.recipeId) ?? t.planner.recipeFallback}
-              <button
-                type="button"
-                onClick={() => onRemove(entry.id)}
-                disabled={entry.id.startsWith("temp-")}
-                aria-label={t.planner.removeFromDay}
-                className="rounded-full p-0.5 text-terracotta-dark hover:bg-terracotta-100 disabled:opacity-40"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </li>
+              entry={entry}
+              title={titleOf(entry.recipeId)}
+              onOpen={() => onOpen(entry.id)}
+              onRemove={() => onRemove(entry.id)}
+            />
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+type PlannedChipProps = {
+  entry: PlannedEntry;
+  title: string;
+  onOpen: () => void;
+  onRemove: () => void;
+};
+
+function PlannedChip({ entry, title, onOpen, onRemove }: PlannedChipProps) {
+  const t = useT();
+  const saving = entry.id.startsWith("temp-");
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `entry-${entry.id}`,
+    data: { entry, title } satisfies DragData,
+    disabled: saving,
+  });
+
+  return (
+    <li
+      ref={setNodeRef}
+      className={`flex max-w-full items-center rounded-full text-sm font-medium ${
+        entry.isLeftover
+          ? "border border-dashed border-line-strong bg-cream text-ink-soft"
+          : "bg-terracotta-50 text-terracotta-dark ring-1 ring-terracotta-200"
+      } ${isDragging ? "opacity-40" : ""} ${saving ? "opacity-60" : ""}`}
+    >
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        onClick={onOpen}
+        disabled={saving}
+        className="flex min-w-0 cursor-grab touch-manipulation items-center gap-1 py-1.5 pl-3 pr-1 text-left active:cursor-grabbing"
+      >
+        {entry.isLeftover && <Repeat className="h-3.5 w-3.5 shrink-0 text-subtle" aria-label={t.planner.leftovers} />}
+        <span className="truncate">{title}</span>
+      </button>
+      <button
+        type="button"
+        onClick={onRemove}
+        disabled={saving}
+        aria-label={t.planner.removeFromDay}
+        className="mr-1 rounded-full p-0.5 hover:bg-terracotta-100 disabled:opacity-40"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </li>
   );
 }

@@ -1,46 +1,66 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { auth } from "@/auth";
+import { requireMember } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getWeekStart } from "@/lib/week";
 import { aggregateIngredients } from "@/lib/aggregateIngredients";
+import { classifyIngredients, rememberSection } from "@/lib/sectionClassifier";
+import { isStoreSection, itemKey } from "@/lib/storeSections";
 
-async function requireUserId() {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error("Not authenticated");
-  return session.user.id;
+async function requireHouseholdId() {
+  return (await requireMember()).householdId;
 }
 
-// Rebuilds the shopping list for a week from that week's planned recipes.
-// Preserves the checked state of items that still match by name+unit.
+async function requireOwnItem(id: string) {
+  const householdId = await requireHouseholdId();
+  const item = await prisma.shoppingListItem.findUnique({ where: { id } });
+  if (!item || item.householdId !== householdId) throw new Error("Item not found");
+  return item;
+}
+
+async function pantryKeys(householdId: string) {
+  const pantry = await prisma.pantryItem.findMany({ where: { householdId }, select: { name: true } });
+  return new Set(pantry.map((p) => p.name));
+}
+
+// Rebuilds the shopping list for a week from that week's planned recipes, leaving out pantry
+// items and grouping by store section. Keeps the checked state of items that are still on it.
 export async function generateShoppingList(weekStartIso: string) {
-  const userId = await requireUserId();
+  const householdId = await requireHouseholdId();
   const weekStartDate = getWeekStart(new Date(weekStartIso));
 
-  const mealPlans = await prisma.mealPlan.findMany({
-    where: { userId, weekStartDate },
-    include: { recipe: { include: { ingredients: true } } },
-  });
+  // Leftovers come from a meal cooked earlier, so they need no extra ingredients.
+  const [mealPlans, pantry, existing] = await Promise.all([
+    prisma.mealPlan.findMany({
+      where: { householdId, weekStartDate, isLeftover: false },
+      include: { recipe: { include: { ingredients: true } } },
+    }),
+    pantryKeys(householdId),
+    prisma.shoppingListItem.findMany({ where: { householdId, weekStartDate } }),
+  ]);
 
-  const allIngredients = mealPlans.flatMap((mp) => mp.recipe.ingredients);
-  const aggregated = aggregateIngredients(allIngredients);
-
-  const existing = await prisma.shoppingListItem.findMany({ where: { userId, weekStartDate } });
-  const checkedByKey = new Map(
-    existing.map((item) => [`${item.name.toLowerCase()}|${item.unit.toLowerCase()}`, item.checked])
+  const needed = mealPlans
+    .flatMap((mp) => mp.recipe.ingredients)
+    .filter((i) => !pantry.has(itemKey(i.name)));
+  const aggregated = aggregateIngredients(needed);
+  const sections = await classifyIngredients(
+    householdId,
+    aggregated.map((i) => i.name)
   );
+  const checked = new Set(existing.filter((i) => i.checked).map((i) => itemKey(i.name)));
 
   await prisma.$transaction([
-    prisma.shoppingListItem.deleteMany({ where: { userId, weekStartDate } }),
+    prisma.shoppingListItem.deleteMany({ where: { householdId, weekStartDate } }),
     prisma.shoppingListItem.createMany({
       data: aggregated.map((item) => ({
-        userId,
+        householdId,
         weekStartDate,
         name: item.name,
         quantity: item.quantity,
         unit: item.unit,
-        checked: checkedByKey.get(`${item.name.toLowerCase()}|${item.unit.toLowerCase()}`) ?? false,
+        section: sections.get(itemKey(item.name)) ?? "other",
+        checked: checked.has(itemKey(item.name)),
       })),
     }),
   ]);
@@ -49,38 +69,85 @@ export async function generateShoppingList(weekStartIso: string) {
 }
 
 export async function addShoppingListItem(weekStartIso: string, name: string, quantity: number, unit: string) {
-  const userId = await requireUserId();
+  const householdId = await requireHouseholdId();
   const weekStartDate = getWeekStart(new Date(weekStartIso));
-  if (!name.trim()) return;
+  const cleanName = name.trim();
+  if (!cleanName) return;
 
+  const sections = await classifyIngredients(householdId, [cleanName]);
   await prisma.shoppingListItem.create({
-    data: { userId, weekStartDate, name: name.trim(), quantity: quantity || 1, unit: unit.trim() },
+    data: {
+      householdId,
+      weekStartDate,
+      name: cleanName,
+      quantity: quantity || 1,
+      unit: unit.trim(),
+      section: sections.get(itemKey(cleanName)) ?? "other",
+    },
   });
   revalidatePath("/shopping-list");
 }
 
 export async function toggleShoppingListItem(id: string, checked: boolean) {
-  const userId = await requireUserId();
-  const item = await prisma.shoppingListItem.findUnique({ where: { id } });
-  if (!item || item.userId !== userId) throw new Error("Item not found");
-
+  await requireOwnItem(id);
   await prisma.shoppingListItem.update({ where: { id }, data: { checked } });
   revalidatePath("/shopping-list");
 }
 
 export async function deleteShoppingListItem(id: string) {
-  const userId = await requireUserId();
-  const item = await prisma.shoppingListItem.findUnique({ where: { id } });
-  if (!item || item.userId !== userId) throw new Error("Item not found");
-
+  await requireOwnItem(id);
   await prisma.shoppingListItem.delete({ where: { id } });
   revalidatePath("/shopping-list");
 }
 
+// Moves an item to another section and remembers it for next time.
+export async function setItemSection(id: string, section: string) {
+  const item = await requireOwnItem(id);
+  if (!isStoreSection(section)) throw new Error("Invalid section");
+  await prisma.shoppingListItem.update({ where: { id }, data: { section } });
+  await rememberSection(item.householdId, item.name, section);
+  revalidatePath("/shopping-list");
+}
+
 export async function clearShoppingList(weekStartIso: string) {
-  const userId = await requireUserId();
+  const householdId = await requireHouseholdId();
   const weekStartDate = getWeekStart(new Date(weekStartIso));
 
-  await prisma.shoppingListItem.deleteMany({ where: { userId, weekStartDate } });
+  await prisma.shoppingListItem.deleteMany({ where: { householdId, weekStartDate } });
+  revalidatePath("/shopping-list");
+}
+
+export async function addPantryItem(name: string) {
+  const householdId = await requireHouseholdId();
+  const key = itemKey(name);
+  if (!key) return;
+  await prisma.pantryItem.upsert({
+    where: { householdId_name: { householdId, name: key } },
+    create: { householdId, name: key },
+    update: {},
+  });
+  revalidatePath("/shopping-list");
+}
+
+// "Always at home": adds the item to the pantry and takes it off this list.
+export async function moveItemToPantry(id: string) {
+  const item = await requireOwnItem(id);
+  const key = itemKey(item.name);
+  await prisma.$transaction([
+    prisma.pantryItem.upsert({
+      where: { householdId_name: { householdId: item.householdId, name: key } },
+      create: { householdId: item.householdId, name: key },
+      update: {},
+    }),
+    prisma.shoppingListItem.delete({ where: { id } }),
+  ]);
+  revalidatePath("/shopping-list");
+}
+
+export async function removePantryItem(id: string) {
+  const householdId = await requireHouseholdId();
+  const item = await prisma.pantryItem.findUnique({ where: { id } });
+  if (!item || item.householdId !== householdId) throw new Error("Item not found");
+  await prisma.pantryItem.delete({ where: { id } });
   revalidatePath("/shopping-list");
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { getDictionary } from "@/lib/i18n/server";
+import { createHousehold } from "@/lib/household";
 
 export async function POST(req: Request) {
   const t = await getDictionary();
@@ -20,8 +21,9 @@ export async function POST(req: Request) {
   }
 
   const passwordHash = await bcrypt.hash(password, 12);
+  const household = await createHousehold(t.categories.defaults);
   const user = await prisma.user.create({
-    data: { email, passwordHash, name: typeof name === "string" ? name : null },
+    data: { email, passwordHash, name: typeof name === "string" ? name : null, householdId: household.id },
   });
 
   return NextResponse.json({ id: user.id, email: user.email });

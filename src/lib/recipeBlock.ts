@@ -14,7 +14,8 @@ export function visibleText(content: string): string {
       break;
     }
   }
-  return text.trimEnd();
+  // The model sometimes bolds names despite being asked for plain text.
+  return text.replace(/\*\*(.+?)\*\*/g, "$1").trimEnd();
 }
 
 function str(value: unknown): string {
@@ -52,8 +53,18 @@ function toStep(value: unknown): RecipeFormValues["steps"] {
   return instruction ? [{ instruction }] : [];
 }
 
+// The ids of the user's categories named in the block (matched ignoring case; unknown names are dropped).
+function toCategoryIds(value: unknown, categories: { id: string; name: string }[]): string[] {
+  if (!Array.isArray(value)) return [];
+  const names = value.map((v) => str(v).toLocaleLowerCase()).filter(Boolean);
+  return categories.filter((c) => names.includes(c.name.toLocaleLowerCase())).map((c) => c.id);
+}
+
 // Parses the <recipe> block from a finished assistant reply, or returns null if there isn't a usable one.
-export function extractRecipe(content: string): RecipeFormValues | null {
+export function extractRecipe(
+  content: string,
+  categories: { id: string; name: string }[] = []
+): RecipeFormValues | null {
   const start = content.indexOf(OPEN);
   const end = start === -1 ? -1 : content.indexOf(CLOSE, start);
   if (end === -1) return null;
@@ -85,6 +96,7 @@ export function extractRecipe(content: string): RecipeFormValues | null {
     servings: servings && servings > 0 ? Math.round(servings) : 4,
     prepTime: minutes(d.prepTime),
     cookTime: minutes(d.cookTime),
+    categoryIds: toCategoryIds(d.categories, categories),
     ingredients,
     steps,
   };
