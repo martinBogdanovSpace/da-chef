@@ -187,3 +187,38 @@ model RateLimitHit {
 
   @@index([key, createdAt])
 }
+
+// A chain's product with its current price, from the official "Колко струва" open data.
+// Chains price nationally, so one row per product; rows are only added or updated, never
+// removed because a day's file is missing or partial (lastSeen shows how fresh it is).
+model Product {
+  id         String   @id @default(cuid())
+  chain      String // "lidl" | "kaufland"
+  code       String // the chain's product code
+  name       String
+  searchName String // lowercase, Latin look-alike letters turned Cyrillic, for matching
+  category   Int // official product type code, see lib/prices/categories
+  price      Float // regular price, EUR
+  promoPrice Float? // promotional price, EUR, when most stores have one
+  // Pack size parsed from the name: amount in g / ml / pcs, or per kg when sold by weight.
+  packAmount Float?
+  packUnit   String? // "g" | "ml" | "pcs" | "kg" (price is per kg)
+  packApprox Boolean  @default(false) // "ок. 0,7 кг": a rough weight
+  priceDate  DateTime // date of the data the price comes from
+  firstSeen  DateTime
+  lastSeen   DateTime
+
+  @@unique([chain, code])
+  @@index([category])
+}
+
+// Which day's file was imported for which chain, so reruns skip work already done.
+model PriceImport {
+  chain      String
+  date       DateTime
+  rows       Int
+  products   Int
+  importedAt DateTime @default(now())
+
+  @@id([chain, date])
+}

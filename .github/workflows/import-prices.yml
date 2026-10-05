@@ -1,0 +1,29 @@
+# Imports Lidl and Kaufland prices from the "Колко струва" open data once a day.
+# Needs the repository secret DATABASE_URL: Neon's direct (unpooled) connection string.
+name: Import prices
+
+on:
+  schedule:
+    - cron: "15 6 * * *" # 09:15 in Bulgaria (summer time); the previous day's file is out by then
+  workflow_dispatch:
+    inputs:
+      days:
+        description: How many of the latest days to import
+        default: "3"
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The last few days each run, so a chain that uploads late is picked up the next day.
+      - run: npx tsx scripts/import-prices.ts --days "$DAYS"
+        env:
+          DAYS: ${{ inputs.days || '3' }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
