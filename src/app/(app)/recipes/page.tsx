@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getDictionary } from "@/lib/i18n/server";
 import { getCategories } from "@/lib/categories";
+import { recipeCosts } from "@/lib/prices/recipeCost";
+import { scheduleMatching } from "@/lib/prices/matchQueue";
 import { RecipeList, type RecipeListItem } from "@/components/RecipeList";
 import { RecipeChat } from "@/components/RecipeChat";
 
@@ -29,6 +31,12 @@ export default async function RecipesPage({
     getCategories(user.householdId),
   ]);
 
+  const { costs, unmatched } = await recipeCosts(
+    user.householdId,
+    recipes.map((r) => r.id)
+  );
+  scheduleMatching(user.householdId, unmatched);
+
   const items: RecipeListItem[] = recipes.map((recipe) => ({
     id: recipe.id,
     title: recipe.title,
@@ -42,6 +50,7 @@ export default async function RecipesPage({
     rating: recipe.rating,
     createdAt: recipe.createdAt.getTime(),
     lastCookedAt: recipe.lastCookedAt?.getTime() ?? null,
+    costPerServing: costs.get(recipe.id)?.perServing ?? null,
   }));
 
   return (

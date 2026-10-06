@@ -207,3 +207,12 @@ export function listTotals(offersPerItem: Partial<Record<Chain, Offer>>[]): List
   }
   return totals;
 }
+
+// What a recipe costs to cook, counting only the amounts used (2 tbsp of flour, not the bag),
+// each ingredient at the cheaper of the two shops.
+export type RecipeCost = {
+  total: number; // for the recipe's servings, EUR
+  perServing: number;
+  priced: number; // ingredients with a price
+  counted: number; // ingredients with an amount (those "to taste" are left out)
+};

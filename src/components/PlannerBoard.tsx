@@ -44,6 +44,7 @@ import { getWeekStart, weekStartParam } from "@/lib/week";
 import { Sheet } from "@/components/Sheet";
 import { RandomMenuSheet, WeekMenuSheet, type TemplateSummary } from "@/components/PlannerMenus";
 import type { CategoryOption } from "@/lib/categories";
+import { formatEuro, type RecipeCost } from "@/lib/prices/pricing";
 
 // Which day of the shown week is "today" in the viewer's own timezone, or null if it's another week.
 function todayInWeek(weekStartIso: string): number | null {
@@ -88,9 +89,30 @@ type Props = {
   categories: CategoryOption[];
   templates: TemplateSummary[];
   initialEntries: PlannedEntry[];
+  // Estimated cost of each recipe as cooked (null when not priced yet).
+  costs: Record<string, RecipeCost | null>;
 };
 
-export function PlannerBoard({ weekStartIso, days, recipes, categories, templates, initialEntries }: Props) {
+// What the planned meals cost: leftovers are free (paid for when cooked).
+function mealsCost(entries: PlannedEntry[], costs: Record<string, RecipeCost | null>) {
+  let total = 0;
+  let complete = true;
+  let priced = 0;
+  for (const entry of entries) {
+    if (entry.isLeftover) continue;
+    const cost = costs[entry.recipeId];
+    if (!cost) {
+      complete = false;
+      continue;
+    }
+    total += cost.total;
+    priced++;
+    if (cost.priced < cost.counted) complete = false;
+  }
+  return { total, complete, priced };
+}
+
+export function PlannerBoard({ weekStartIso, days, recipes, categories, templates, initialEntries, costs }: Props) {
   const t = useT();
   const [entries, setEntries] = useState(initialEntries);
   const [dragTitle, setDragTitle] = useState<string | null>(null);
@@ -282,6 +304,8 @@ export function PlannerBoard({ weekStartIso, days, recipes, categories, template
         </div>
       )}
 
+      <WeekCost entries={entries} costs={costs} />
+
       <div className="mt-4 space-y-3">
         {days.map((day) => (
           <DayCard
@@ -291,6 +315,7 @@ export function PlannerBoard({ weekStartIso, days, recipes, categories, template
             dateLabel={day.dateLabel}
             isToday={today === day.dayOfWeek}
             entries={entries.filter((e) => e.dayOfWeek === day.dayOfWeek)}
+            costs={costs}
             titleOf={titleOf}
             dragging={dragTitle !== null}
             disabled={isPending}
@@ -419,6 +444,7 @@ type DayCardProps = {
   dateLabel: string;
   isToday: boolean;
   entries: PlannedEntry[];
+  costs: Record<string, RecipeCost | null>;
   titleOf: (recipeId: string) => string;
   dragging: boolean;
   disabled: boolean;
@@ -427,12 +453,30 @@ type DayCardProps = {
   onRandomize: () => void;
 };
 
+function WeekCost({ entries, costs }: { entries: PlannedEntry[]; costs: Record<string, RecipeCost | null> }) {
+  const t = useT();
+  const week = mealsCost(entries, costs);
+  if (week.priced === 0) return null;
+  return (
+    <div className="mt-3 rounded-2xl bg-forest-50 px-4 py-3">
+      <p className="font-serif text-lg font-semibold text-forest">
+        {t.planner.weekCost(formatEuro(week.total, t.meta.intlLocale))}
+      </p>
+      <p className="mt-0.5 text-xs text-subtle">
+        {t.planner.weekCostHint}
+        {!week.complete && ` ${t.planner.costIncomplete}`}
+      </p>
+    </div>
+  );
+}
+
 function DayCard({
   dayOfWeek,
   name,
   dateLabel,
   isToday,
   entries,
+  costs,
   titleOf,
   dragging,
   disabled,
@@ -441,6 +485,7 @@ function DayCard({
   onRandomize,
 }: DayCardProps) {
   const t = useT();
+  const day = mealsCost(entries, costs);
 
   return (
     <div
@@ -458,16 +503,23 @@ function DayCard({
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onRandomize}
-          disabled={disabled}
-          title={t.planner.randomizeDay}
-          aria-label={t.planner.randomizeDay}
-          className="rounded-lg p-1.5 text-subtle hover:bg-cream-200 hover:text-ink-soft disabled:opacity-40"
-        >
-          <Dices className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          {day.priced > 0 && (
+            <span className="text-xs font-semibold tabular-nums text-forest">
+              {t.planner.dayCost(formatEuro(day.total, t.meta.intlLocale))}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={onRandomize}
+            disabled={disabled}
+            title={t.planner.randomizeDay}
+            aria-label={t.planner.randomizeDay}
+            className="rounded-lg p-1.5 text-subtle hover:bg-cream-200 hover:text-ink-soft disabled:opacity-40"
+          >
+            <Dices className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       <div className="mt-1 divide-y divide-line">

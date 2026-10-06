@@ -1,28 +1,44 @@
 import { after } from "next/server";
+import { itemKey } from "@/lib/storeSections";
 import { matchIngredients } from "./matcher";
 
-// Wait this long after a run before starting another for the same household, so a page that
-// refreshes every few seconds doesn't keep asking the AI about names it couldn't answer.
-const PAUSE_AFTER_RUN_MS = 60_000;
+// A name tried this recently isn't tried again, so a page that refreshes every few seconds
+// doesn't keep asking the AI about names it couldn't answer.
+const RETRY_AFTER_MS = 60_000;
 
-const running = new Set<string>();
-const lastRun = new Map<string, number>();
+const running = new Set<string>(); // households with a matching job
+const queued = new Map<string, Set<string>>(); // household -> names waiting for that job
+const lastTried = new Map<string, number>(); // "household|name" -> time
 
-// Matches the household's unmatched ingredient names after the response has been sent.
-// At most one run per household at a time (per server instance).
+// Matches the household's ingredient names to store products after the response has been sent.
+// One job per household (per server instance) works through the queue; names asked for while it
+// runs are added to it. `now` skips the retry pause (e.g. right after generating a list).
 export function scheduleMatching(householdId: string, names: string[], { now = false } = {}) {
-  if (names.length === 0 || running.has(householdId)) return;
-  if (!now && Date.now() - (lastRun.get(householdId) ?? 0) < PAUSE_AFTER_RUN_MS) return;
+  const time = Date.now();
+  const fresh = [...new Set(names.map(itemKey).filter(Boolean))].filter(
+    (name) => now || time - (lastTried.get(`${householdId}|${name}`) ?? 0) >= RETRY_AFTER_MS
+  );
+  if (fresh.length === 0) return;
+
+  const queue = queued.get(householdId) ?? new Set<string>();
+  fresh.forEach((name) => queue.add(name));
+  queued.set(householdId, queue);
+  if (running.has(householdId)) return; // the running job picks them up
 
   running.add(householdId);
   after(async () => {
     try {
-      await matchIngredients(householdId, names);
+      for (;;) {
+        const batch = [...(queued.get(householdId) ?? [])];
+        queued.delete(householdId);
+        if (batch.length === 0) break;
+        for (const name of batch) lastTried.set(`${householdId}|${name}`, Date.now());
+        await matchIngredients(householdId, batch);
+      }
     } catch (err) {
       console.error("Ingredient matching failed", err);
     } finally {
       running.delete(householdId);
-      lastRun.set(householdId, Date.now());
     }
   });
 }

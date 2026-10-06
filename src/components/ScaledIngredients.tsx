@@ -4,15 +4,18 @@ import { useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { formatQuantity } from "@/lib/format";
+import { formatEuro, type RecipeCost } from "@/lib/prices/pricing";
 
 type Props = {
   servings: number;
   ingredients: { id: string; name: string; quantity: number; unit: string }[];
+  // Estimated cost of the recipe's own servings; scales with the servings shown.
+  cost?: RecipeCost | null;
 };
 
 const MAX_SERVINGS = 99;
 
-export function ScaledIngredients({ servings: baseServings, ingredients }: Props) {
+export function ScaledIngredients({ servings: baseServings, ingredients, cost }: Props) {
   const t = useT();
   const [servings, setServings] = useState(baseServings);
   const scaled = servings !== baseServings;
@@ -75,6 +78,23 @@ export function ScaledIngredients({ servings: baseServings, ingredients }: Props
           </li>
         ))}
       </ul>
+
+      {cost && (
+        <div className="mt-3 rounded-2xl bg-forest-50 px-4 py-3">
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span className="font-serif text-lg font-semibold text-forest">
+              {t.recipes.costTotal(formatEuro(cost.total * factor, t.meta.intlLocale))}
+            </span>
+            <span className="text-sm font-medium text-forest">
+              {t.recipes.costPerServing(formatEuro(cost.perServing, t.meta.intlLocale))}
+            </span>
+          </p>
+          <p className="mt-0.5 text-xs text-subtle">
+            {t.recipes.costHint}
+            {cost.priced < cost.counted && ` ${t.recipes.costCoverage(cost.priced, cost.counted)}.`}
+          </p>
+        </div>
+      )}
     </section>
   );
 }

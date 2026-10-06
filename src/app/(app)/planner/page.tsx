@@ -12,6 +12,8 @@ import {
 } from "@/lib/week";
 import { PlannerBoard } from "@/components/PlannerBoard";
 import { getCategories } from "@/lib/categories";
+import { recipeCosts } from "@/lib/prices/recipeCost";
+import { scheduleMatching } from "@/lib/prices/matchQueue";
 
 export default async function PlannerPage({
   searchParams,
@@ -46,6 +48,14 @@ export default async function PlannerPage({
     }),
     getCategories(householdId),
   ]);
+
+  // Cost of every recipe that can be planned, so moving meals around updates the totals at once.
+  const { costs: costMap, unmatched } = await recipeCosts(
+    householdId,
+    recipes.map((r) => r.id)
+  );
+  scheduleMatching(householdId, unmatched);
+  const costs = Object.fromEntries(costMap);
 
   const days = t.planner.days.map((name, dayOfWeek) => ({
     dayOfWeek,
@@ -91,6 +101,7 @@ export default async function PlannerPage({
           weekStartIso={weekStartIso}
           days={days}
           recipes={recipes}
+          costs={costs}
           categories={categories}
           templates={templates.map((tpl) => ({
             id: tpl.id,

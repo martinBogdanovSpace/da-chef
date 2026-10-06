@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Clock, Heart, Search, Star, Timer, Users, X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
+import { formatEuro } from "@/lib/prices/pricing";
 import type { CategoryOption } from "@/lib/categories";
 
 export type RecipeListItem = {
@@ -19,6 +20,7 @@ export type RecipeListItem = {
   rating: number | null;
   createdAt: number;
   lastCookedAt: number | null;
+  costPerServing: number | null; // estimated, EUR
 };
 
 type Sort = "newest" | "alpha" | "rating" | "leastRecent";
@@ -248,6 +250,11 @@ export function RecipeList({ recipes, categories, initialCategory }: Props) {
                       <Users className="h-3.5 w-3.5" />
                       {t.recipes.servings(recipe.servings)}
                     </span>
+                    {recipe.costPerServing !== null && (
+                      <span className="text-forest">
+                        {t.recipes.costPerServingShort(formatEuro(recipe.costPerServing, t.meta.intlLocale))}
+                      </span>
+                    )}
                     {recipe.totalTime > 0 && (
                       <span className="flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5" />

@@ -11,6 +11,8 @@ import { RecipeLogCard } from "@/components/RecipeLogCard";
 import { ScaledIngredients } from "@/components/ScaledIngredients";
 import { describeLastCooked } from "@/lib/format";
 import { getCategories } from "@/lib/categories";
+import { recipeCosts } from "@/lib/prices/recipeCost";
+import { scheduleMatching } from "@/lib/prices/matchQueue";
 import { parseNutrition } from "@/lib/nutrition";
 import { ShareRecipeButton } from "@/components/ShareRecipeButton";
 import { NutritionCard } from "@/components/NutritionCard";
@@ -38,7 +40,12 @@ export default async function RecipeDetailPage({
   }
 
   const lastCooked = describeLastCooked(recipe.lastCookedAt, t.meta.intlLocale);
-  const categories = await getCategories(user.householdId);
+  const [categories, { costs, unmatched }] = await Promise.all([
+    getCategories(user.householdId),
+    recipeCosts(user.householdId, [recipe.id]),
+  ]);
+  // Ingredients not matched to store products yet are matched in the background.
+  scheduleMatching(user.householdId, unmatched);
 
   return (
     <div className="mx-auto max-w-lg px-4 pt-6">
@@ -128,6 +135,7 @@ export default async function RecipeDetailPage({
       <ScaledIngredients
         servings={recipe.servings}
         ingredients={recipe.ingredients.map(({ id, name, quantity, unit }) => ({ id, name, quantity, unit }))}
+        cost={costs.get(recipe.id)}
       />
 
       <NutritionCard id={recipe.id} nutrition={parseNutrition(recipe.nutrition)} />
