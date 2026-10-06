@@ -15,7 +15,7 @@ import { formatQuantity } from "@/lib/format";
 import { shareOrCopy } from "@/lib/share";
 import { STORE_SECTIONS, sectionOrder, type StoreSection } from "@/lib/storeSections";
 import { Sheet } from "@/components/Sheet";
-import { PriceLine, StoreOffers } from "@/components/ItemPrices";
+import { ListTotalsCard, PriceLine, StoreOffers } from "@/components/ItemPrices";
 import type { ItemPrice } from "@/lib/prices/pricing";
 
 export type ShoppingItem = {
@@ -116,6 +116,8 @@ export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel
           {pantry.length > 0 && <span className="text-subtle">({pantry.length})</span>}
         </button>
       </div>
+
+      <ListTotalsCard prices={toBuy.map((item) => prices[item.id])} />
 
       {optimisticItems.length === 0 ? (
         <p className="mt-10 text-center text-sm text-muted">{t.shopping.empty}</p>

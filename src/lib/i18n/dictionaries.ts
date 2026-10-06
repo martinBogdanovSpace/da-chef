@@ -313,6 +313,11 @@ const bg = {
       save: "Запази",
       promo: "промо",
       source: (date: string) => `Цени от „Колко струва“ (КЗП) към ${date}. Промоциите може да са по-нови в магазина.`,
+      totalsTitle: "Ориентировъчна сметка",
+      totalsHint: "За още некупените продукти, в цели опаковки.",
+      bestMix: "Най-изгодно от двата",
+      coverage: (n: number, total: number) => `${n} от ${total}`,
+      unpriced: (n: number) => (n === 1 ? "1 продукт е без цена." : `${n} продукта са без цена.`),
     },
     sections: {
       produce: "Плодове и зеленчуци",
@@ -688,6 +693,11 @@ const en: Dictionary = {
       save: "Save",
       promo: "promo",
       source: (date) => `Prices from the official "Колко струва" data as of ${date}. Shops may have newer offers.`,
+      totalsTitle: "Estimated bill",
+      totalsHint: "For the items not bought yet, in whole packs.",
+      bestMix: "Cheapest of both",
+      coverage: (n, total) => `${n} of ${total}`,
+      unpriced: (n) => (n === 1 ? "1 item has no price." : `${n} items have no price.`),
     },
     sections: {
       produce: "Fruit & vegetables",

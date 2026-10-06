@@ -11,7 +11,7 @@ import { PendingButton } from "@/components/PendingButton";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { loadMatches } from "@/lib/prices/matcher";
 import { scheduleMatching } from "@/lib/prices/matchQueue";
-import { cheapestByChain, type ItemPrice } from "@/lib/prices/pricing";
+import { bestOffers, toNeed, type ItemPrice } from "@/lib/prices/pricing";
 import { generateShoppingList, clearShoppingList } from "./actions";
 
 export default async function ShoppingListPage({
@@ -58,7 +58,7 @@ export default async function ShoppingListPage({
         state: "matched",
         manual: match.manual,
         category: match.category,
-        offers: cheapestByChain(match.products),
+        offers: bestOffers(match.products, toNeed(item.quantity, item.unit), match.gramsPerPiece),
       };
       for (const p of match.products) if (!newestPrice || p.priceDate > newestPrice) newestPrice = p.priceDate;
     }

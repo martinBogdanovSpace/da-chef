@@ -17,22 +17,26 @@ import {
   formatEuro,
   formatPack,
   formatUnitPrice,
+  listTotals,
   unitPrice,
   type Chain,
   type ItemPrice,
+  type Offer,
   type PricedProduct,
 } from "@/lib/prices/pricing";
 
 const CHAINS: Chain[] = ["lidl", "kaufland"];
 
-// The cheaper chain, comparing per kg / litre / piece when both sizes are known.
-function cheaperChain(offers: Partial<Record<Chain, PricedProduct>>): Chain | null {
+// The chain where the item costs less: by the cost of the needed amount when both are known,
+// otherwise per kg / litre / piece.
+function cheaperChain(offers: Partial<Record<Chain, Offer>>): Chain | null {
   const [a, b] = [offers.lidl, offers.kaufland];
   if (!a || !b) return null;
-  const ua = unitPrice(a);
-  const ub = unitPrice(b);
+  if (a.cost !== null && b.cost !== null) return a.cost <= b.cost ? "lidl" : "kaufland";
+  const ua = unitPrice(a.product);
+  const ub = unitPrice(b.product);
   if (ua && ub && ua.unit === ub.unit) return ua.price <= ub.price ? "lidl" : "kaufland";
-  return currentPrice(a) <= currentPrice(b) ? "lidl" : "kaufland";
+  return currentPrice(a.product) <= currentPrice(b.product) ? "lidl" : "kaufland";
 }
 
 // "0,35 €/кг" when sold by weight, "2,49 € (10 бр)" for a pack, so different pack sizes
@@ -44,7 +48,8 @@ function shortPrice(p: PricedProduct, locale: string) {
   return pack ? `${price} (${pack})` : price;
 }
 
-// The small line under an item in the list: "Lidl 0,35 €/кг · Kaufland 0,85 €/кг".
+// The small line under an item in the list: what the needed amount costs at each shop
+// ("Lidl 0,92 € · Kaufland 1,00 €"), or the shelf price when there's no amount to price.
 export function PriceLine({ price }: { price: ItemPrice | undefined }) {
   const t = useT();
   const locale = t.meta.intlLocale;
@@ -58,39 +63,59 @@ export function PriceLine({ price }: { price: ItemPrice | undefined }) {
   if (parts.length === 0) return null;
   return (
     <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-subtle">
-      {parts.map((chain) => (
-        <span key={chain} className={chain === cheaper ? "font-semibold text-forest" : ""}>
-          {CHAIN_NAMES[chain]} {shortPrice(price.offers[chain]!, locale)}
-        </span>
-      ))}
+      {parts.map((chain) => {
+        const offer = price.offers[chain]!;
+        return (
+          <span key={chain} className={chain === cheaper ? "font-semibold text-forest" : ""}>
+            {CHAIN_NAMES[chain]}{" "}
+            {offer.cost !== null ? formatEuro(offer.cost, locale) : shortPrice(offer.product, locale)}
+          </span>
+        );
+      })}
     </span>
   );
 }
 
-function OfferCard({ chain, product, cheapest }: { chain: Chain; product?: PricedProduct; cheapest: boolean }) {
+// How the cost was worked out: "2 × 0,46 €" for packs, "0,5 кг × 4,34 €/кг" by weight.
+function costBreakdown(offer: Offer, locale: string): string | null {
+  if (offer.cost === null) return null;
+  const p = offer.product;
+  if (p.packUnit === "kg") {
+    const kg = offer.cost / currentPrice(p);
+    const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(kg);
+    return `${n} ${locale.startsWith("bg") ? "кг" : "kg"} × ${formatEuro(currentPrice(p), locale)}`;
+  }
+  return `${offer.packs ?? 1} × ${formatEuro(currentPrice(p), locale)}`;
+}
+
+function OfferCard({ chain, offer, cheapest }: { chain: Chain; offer?: Offer; cheapest: boolean }) {
   const t = useT();
   const locale = t.meta.intlLocale;
+  const product = offer?.product;
   return (
     <div
       className={`rounded-xl border px-3 py-2.5 ${cheapest ? "border-forest bg-forest-50" : "border-line bg-surface"}`}
     >
       <p className="text-xs font-semibold uppercase tracking-wide text-subtle">{CHAIN_NAMES[chain]}</p>
-      {product ? (
+      {offer && product ? (
         <>
           <p className="mt-0.5 line-clamp-2 text-sm text-ink">{product.name}</p>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-            <span className="font-serif text-lg font-semibold text-ink">{formatEuro(currentPrice(product), locale)}</span>
+            <span className="font-serif text-lg font-semibold text-ink">
+              {formatEuro(offer.cost ?? currentPrice(product), locale)}
+            </span>
             {product.promoPrice !== null && (
-              <>
-                <span className="text-xs text-subtle line-through">{formatEuro(product.price, locale)}</span>
-                <span className="rounded bg-terracotta-50 px-1 text-[11px] font-semibold text-terracotta-dark">
-                  {t.shopping.prices.promo}
-                </span>
-              </>
+              <span className="rounded bg-terracotta-50 px-1 text-[11px] font-semibold text-terracotta-dark">
+                {t.shopping.prices.promo}
+              </span>
             )}
           </p>
+          {offer.cost !== null && <p className="text-xs text-ink-soft">{costBreakdown(offer, locale)}</p>}
           <p className="text-xs text-subtle">
             {[formatPack(product, locale), formatUnitPrice(product, locale)].filter(Boolean).join(" · ")}
+            {product.promoPrice !== null && (
+              <span className="line-through"> {formatEuro(product.price, locale)}</span>
+            )}
           </p>
         </>
       ) : (
@@ -131,7 +156,7 @@ export function StoreOffers({ itemName, price }: { itemName: string; price: Item
       ) : hasOffers ? (
         <div className="mt-2 grid grid-cols-2 gap-2">
           {CHAINS.map((chain) => (
-            <OfferCard key={chain} chain={chain} product={offers[chain]} cheapest={chain === cheaper} />
+            <OfferCard key={chain} chain={chain} offer={offers[chain]} cheapest={chain === cheaper} />
           ))}
         </div>
       ) : (
@@ -296,6 +321,59 @@ function ProductPicker({ itemName, onDone }: { itemName: string; onDone: () => v
           {t.shopping.prices.save}
         </button>
       </div>
+    </section>
+  );
+}
+
+// The estimated bill for what's left to buy: per shop, and buying each item where it's cheaper.
+export function ListTotalsCard({ prices }: { prices: (ItemPrice | undefined)[] }) {
+  const t = useT();
+  const locale = t.meta.intlLocale;
+  const totals = listTotals(prices.map((p) => (p?.state === "matched" ? p.offers : {})));
+  if (totals.combined.items === 0) return null;
+
+  const cheaper =
+    totals.perChain.lidl.items === totals.perChain.kaufland.items
+      ? totals.perChain.lidl.total <= totals.perChain.kaufland.total
+        ? "lidl"
+        : "kaufland"
+      : null;
+  const rows: { key: string; label: string; total: number; items: number; strong?: boolean }[] = [
+    ...CHAINS.filter((c) => totals.perChain[c].items > 0).map((c) => ({
+      key: c,
+      label: CHAIN_NAMES[c],
+      ...totals.perChain[c],
+      strong: c === cheaper,
+    })),
+    { key: "mix", label: t.shopping.prices.bestMix, ...totals.combined },
+  ];
+
+  return (
+    <section className="mt-4 rounded-2xl border border-line bg-surface px-4 py-3 shadow-[0_1px_3px_rgba(60,45,25,0.06)]">
+      <p className="font-serif text-lg font-semibold text-ink">{t.shopping.prices.totalsTitle}</p>
+      <p className="text-xs text-subtle">{t.shopping.prices.totalsHint}</p>
+      <dl className="mt-2 divide-y divide-line">
+        {rows.map((row) => (
+          <div key={row.key} className="flex items-baseline justify-between gap-3 py-1.5">
+            <dt className={`text-sm ${row.key === "mix" ? "font-semibold text-forest" : "text-ink-soft"}`}>
+              {row.label}
+            </dt>
+            <dd className="flex items-baseline gap-2">
+              <span className="text-xs tabular-nums text-subtle">
+                {t.shopping.prices.coverage(row.items, totals.itemCount)}
+              </span>
+              <span
+                className={`min-w-[4.5rem] text-right font-serif text-lg font-semibold tabular-nums ${
+                  row.key === "mix" || row.strong ? "text-forest" : "text-ink"
+                }`}
+              >
+                {formatEuro(row.total, locale)}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {totals.unpriced > 0 && <p className="mt-1 text-xs text-subtle">{t.shopping.prices.unpriced(totals.unpriced)}</p>}
     </section>
   );
 }
