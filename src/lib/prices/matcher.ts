@@ -7,11 +7,12 @@ import type { Chain, PricedProduct } from "./pricing";
 
 // Products not reported for this long are treated as gone from the shelves.
 const FRESH_DAYS = 21;
-// Groq's free tier allows 8000 tokens a minute, so prompts stay small and calls wait their turn.
+// Prompts stay small: Groq's free tier allows 8000 tokens a minute (Gemini's far more).
 const MAX_CANDIDATES = 25;
 const MAX_CANDIDATES_PER_CALL = 50;
 const MAX_NAMES_PER_CATEGORY_CALL = 40;
 const DEFAULT_BUDGET_MS = 90_000;
+const PARALLEL_CALLS = 3;
 
 function freshSince() {
   return new Date(Date.now() - FRESH_DAYS * 24 * 60 * 60 * 1000);
@@ -248,20 +249,27 @@ export async function matchIngredients(
     else batches.push([item]);
   }
 
-  for (const batch of batches) {
-    try {
-      const reply = await chooseProducts(batch, deadline);
-      const results = batch.flatMap((item): [string, Result][] => {
-        const choice = reply.choices.get(item.name);
-        return choice ? [[item.name, { category: item.category, ...choice }]] : [];
-      });
-      await save(results, reply.sizes);
-    } catch (err) {
-      // Out of time waiting for the rate limit, or a bad reply; the rest is retried next time.
-      console.error("Ingredient product matching failed", err);
-      break;
+  // A few calls at a time: each one takes a while, and Gemini's quota allows it.
+  let next = 0;
+  let stopped = false;
+  async function worker() {
+    while (!stopped && next < batches.length) {
+      const batch = batches[next++];
+      try {
+        const reply = await chooseProducts(batch, deadline);
+        const results = batch.flatMap((item): [string, Result][] => {
+          const choice = reply.choices.get(item.name);
+          return choice ? [[item.name, { category: item.category, ...choice }]] : [];
+        });
+        await save(results, reply.sizes);
+      } catch (err) {
+        // Out of time waiting for the rate limits, or no usable reply; the rest is retried next time.
+        console.error("Ingredient product matching failed", err);
+        stopped = true;
+      }
     }
   }
+  await Promise.all(Array.from({ length: Math.min(PARALLEL_CALLS, batches.length) }, worker));
   return saved;
 }
 

@@ -59,7 +59,7 @@ const bg = {
     carbs: "Въглехидрати",
     grams: (n: number) => `${n} г`,
     errors: {
-      notConfigured: "AI не е настроен. Добавете GROQ_API_KEY.",
+      notConfigured: "AI не е настроен. Добавете GROQ_API_KEY или GEMINI_API_KEY.",
       rateLimited: "Твърде много заявки — опитайте след минута.",
       failed: "Не успях да изчисля. Опитайте пак.",
     },
@@ -235,7 +235,7 @@ const bg = {
     aiPlanning: "Планиране…",
     aiHint: "AI избира само от вашите рецепти и попълва избраните хранения.",
     aiErrors: {
-      notConfigured: "AI не е настроен. Добавете GROQ_API_KEY.",
+      notConfigured: "AI не е настроен. Добавете GROQ_API_KEY или GEMINI_API_KEY.",
       rateLimited: "Твърде много заявки — опитайте след минута.",
       failed: "AI не успя да направи план. Опитайте пак.",
     },
@@ -367,7 +367,7 @@ const bg = {
     send: "Изпрати",
     noAnswer: "Не получих отговор. Опитайте да зададете въпроса по друг начин.",
     notAuthenticated: "Не сте влезли в профила си.",
-    notConfigured: "Асистентът още не е настроен. Добавете GROQ_API_KEY в .env.",
+    notConfigured: "Асистентът още не е настроен. Добавете GROQ_API_KEY или GEMINI_API_KEY в .env.",
     rateLimited: "Питате малко бързо — изчакайте минута и опитайте пак.",
     emptyQuestion: "Първо задайте въпрос.",
     unavailable: "Асистентът не е достъпен в момента. Опитайте след малко.",
@@ -435,7 +435,7 @@ const en: Dictionary = {
     carbs: "Carbs",
     grams: (n) => `${n} g`,
     errors: {
-      notConfigured: "AI isn't set up. Add GROQ_API_KEY.",
+      notConfigured: "AI isn't set up. Add GROQ_API_KEY or GEMINI_API_KEY.",
       rateLimited: "Too many requests — try again in a minute.",
       failed: "Couldn't estimate it. Try again.",
     },
@@ -611,7 +611,7 @@ const en: Dictionary = {
     aiPlanning: "Planning…",
     aiHint: "AI picks only from your recipes and fills the selected meals.",
     aiErrors: {
-      notConfigured: "AI isn't set up. Add GROQ_API_KEY.",
+      notConfigured: "AI isn't set up. Add GROQ_API_KEY or GEMINI_API_KEY.",
       rateLimited: "Too many requests — try again in a minute.",
       failed: "AI couldn't make a plan. Try again.",
     },
@@ -742,7 +742,7 @@ const en: Dictionary = {
     send: "Send",
     noAnswer: "No answer came back. Try rephrasing.",
     notAuthenticated: "Not authenticated.",
-    notConfigured: "The cooking assistant isn't set up yet. Add GROQ_API_KEY to .env.",
+    notConfigured: "The cooking assistant isn't set up yet. Add GROQ_API_KEY or GEMINI_API_KEY to .env.",
     rateLimited: "You're asking a bit fast — wait a minute and try again.",
     emptyQuestion: "Send a question first.",
     unavailable: "The cooking assistant is unavailable right now. Try again shortly.",
