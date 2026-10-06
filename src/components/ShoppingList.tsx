@@ -15,6 +15,8 @@ import { formatQuantity } from "@/lib/format";
 import { shareOrCopy } from "@/lib/share";
 import { STORE_SECTIONS, sectionOrder, type StoreSection } from "@/lib/storeSections";
 import { Sheet } from "@/components/Sheet";
+import { PriceLine, StoreOffers } from "@/components/ItemPrices";
+import type { ItemPrice } from "@/lib/prices/pricing";
 
 export type ShoppingItem = {
   id: string;
@@ -29,11 +31,13 @@ type Props = {
   items: ShoppingItem[];
   pantry: { id: string; name: string }[];
   rangeLabel: string;
+  prices: Record<string, ItemPrice>;
+  priceDateLabel: string | null;
 };
 
 type Change = { type: "toggle"; id: string; checked: boolean } | { type: "remove"; id: string };
 
-export function ShoppingList({ items, pantry, rangeLabel }: Props) {
+export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel }: Props) {
   const t = useT();
   const locale = t.meta.intlLocale;
   const [, startTransition] = useTransition();
@@ -127,6 +131,7 @@ export function ShoppingList({ items, pantry, rangeLabel }: Props) {
                   <ItemRow
                     key={item.id}
                     item={item}
+                    price={prices[item.id]}
                     quantityLabel={label(item)}
                     onToggle={() => toggle(item)}
                     onOpen={() => setOpenItemId(item.id)}
@@ -151,6 +156,7 @@ export function ShoppingList({ items, pantry, rangeLabel }: Props) {
               </ul>
             </section>
           )}
+          {priceDateLabel && <p className="text-xs text-faint">{t.shopping.prices.source(priceDateLabel)}</p>}
         </div>
       )}
 
@@ -160,6 +166,7 @@ export function ShoppingList({ items, pantry, rangeLabel }: Props) {
           subtitle={label(openItem) || undefined}
           onClose={() => setOpenItemId(null)}
         >
+          <StoreOffers itemName={openItem.name} price={prices[openItem.id]} />
           <p className="text-xs font-semibold uppercase tracking-wide text-subtle">{t.shopping.section}</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {STORE_SECTIONS.map((section) => {
@@ -214,12 +221,13 @@ export function ShoppingList({ items, pantry, rangeLabel }: Props) {
 
 type ItemRowProps = {
   item: ShoppingItem;
+  price?: ItemPrice;
   quantityLabel: string;
   onToggle: () => void;
   onOpen: () => void;
 };
 
-function ItemRow({ item, quantityLabel, onToggle, onOpen }: ItemRowProps) {
+function ItemRow({ item, price, quantityLabel, onToggle, onOpen }: ItemRowProps) {
   return (
     <li className="flex items-center gap-3 px-4">
       <input
@@ -236,7 +244,10 @@ function ItemRow({ item, quantityLabel, onToggle, onOpen }: ItemRowProps) {
           item.checked ? "text-subtle line-through" : "text-ink"
         }`}
       >
-        <span className="min-w-0 flex-1">{item.name}</span>
+        <span className="min-w-0 flex-1">
+          {item.name}
+          {!item.checked && <PriceLine price={price} />}
+        </span>
         {quantityLabel && (
           <span
             className={`shrink-0 text-sm font-medium tabular-nums ${item.checked ? "" : "text-terracotta-dark"}`}

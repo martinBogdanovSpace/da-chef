@@ -1,6 +1,6 @@
 import { unzipSync } from "fflate";
 import type { PrismaClient } from "../../generated/prisma/client";
-import { isKeptCategory } from "./categories";
+import { categoryPack, isKeptCategory } from "./categories";
 import { parsePackSize, searchName } from "./productName";
 
 // Daily open data of the "Колко струва" price portal (КЗП): one ZIP per day with a CSV per chain.
@@ -202,21 +202,25 @@ export async function saveChainProducts(
   const seen: string[] = [];
 
   for (const p of products) {
-    const pack = parsePackSize(p.name);
+    const parsed = parsePackSize(p.name);
+    const byCategory = categoryPack(p.category, parsed !== null);
+    const packFields = byCategory
+      ? { packAmount: byCategory.amount, packUnit: byCategory.unit, packApprox: false, packSource: "category" }
+      : parsed
+        ? { packAmount: parsed.amount, packUnit: parsed.unit, packApprox: parsed.approx, packSource: "name" }
+        : { packAmount: null, packUnit: null, packApprox: false, packSource: null };
+    const pack = byCategory ?? parsed;
     const fields = {
       name: p.name,
       searchName: searchName(p.name),
       category: p.category,
       price: p.price,
       promoPrice: p.promoPrice,
-      packAmount: pack?.amount ?? null,
-      packUnit: pack?.unit ?? null,
-      packApprox: pack?.approx ?? false,
       priceDate: date,
     };
     const current = existing.get(p.code);
     if (!current) {
-      toCreate.push({ chain, code: p.code, ...fields, firstSeen: date, lastSeen: date });
+      toCreate.push({ chain, code: p.code, ...fields, ...packFields, firstSeen: date, lastSeen: date });
       continue;
     }
     if (current.priceDate > date) continue;
@@ -225,8 +229,13 @@ export async function saveChainProducts(
       current.category !== p.category ||
       !sameNumber(current.price, p.price) ||
       !sameNumber(current.promoPrice, p.promoPrice);
-    if (changed) toUpdate.push({ id: current.id, data: { ...fields, lastSeen: date } });
-    else seen.push(current.id);
+    // A size read from the name always wins; an AI estimate is kept until the name changes.
+    const keepEstimate = !pack && current.packSource === "ai" && current.name === p.name;
+    if (changed) {
+      toUpdate.push({ id: current.id, data: { ...fields, ...(keepEstimate ? {} : packFields), lastSeen: date } });
+    } else {
+      seen.push(current.id);
+    }
   }
 
   if (toCreate.length > 0) await prisma.product.createMany({ data: toCreate, skipDuplicates: true });

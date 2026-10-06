@@ -66,35 +66,65 @@ export async function streamChat(messages: ChatMessage[]): Promise<ReadableStrea
   );
 }
 
+export type JsonRequestOptions = {
+  maxTokens?: number;
+  // How long to keep waiting out the provider's rate limit (it says "try again in 3s") before
+  // giving up. 0 fails at once; background jobs can afford to wait.
+  waitForRateLimitMs?: number;
+};
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Seconds to wait from a 429 reply: the Retry-After header, or Groq's "try again in 2.93s".
+function retryDelayMs(res: Response, body: string): number {
+  const header = Number(res.headers.get("retry-after"));
+  if (Number.isFinite(header) && header > 0) return header * 1000;
+  const match = /try again in (?:(\d+)m)?([\d.]+)s/i.exec(body);
+  if (match) return (Number(match[1] ?? 0) * 60 + Number(match[2])) * 1000;
+  return 10_000;
+}
+
 // One-shot request for a JSON object (classification, estimates, plans). Returns the parsed object,
 // or throws if the reply isn't JSON. The prompt must ask for a single JSON object.
-export async function completeJson(messages: ChatMessage[], maxTokens = 2000): Promise<unknown> {
+export async function completeJson(messages: ChatMessage[], options: JsonRequestOptions = {}): Promise<unknown> {
+  const { maxTokens = 2000, waitForRateLimitMs = 0 } = options;
   const isGroq = BASE_URL === GROQ_URL;
-  const res = await fetch(`${BASE_URL}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      messages,
-      temperature: 0.2,
-      max_tokens: maxTokens,
-      response_format: { type: "json_object" },
-      ...(isGroq ? { reasoning_effort: "low" } : {}),
-    }),
-  });
+  const deadline = Date.now() + waitForRateLimitMs;
 
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`LLM request failed (${res.status}): ${detail.slice(0, 300)}`);
+  for (;;) {
+    const res = await fetch(`${BASE_URL}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        messages,
+        temperature: 0.2,
+        max_tokens: maxTokens,
+        response_format: { type: "json_object" },
+        ...(isGroq ? { reasoning_effort: "low" } : {}),
+      }),
+    });
+
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      if (res.status === 429) {
+        const wait = retryDelayMs(res, detail) + 250;
+        if (Date.now() + wait <= deadline) {
+          await sleep(wait);
+          continue;
+        }
+      }
+      throw new Error(`LLM request failed (${res.status}): ${detail.slice(0, 300)}`);
+    }
+
+    const content: string = (await res.json()).choices?.[0]?.message?.content ?? "";
+    // Tolerate code fences or stray text around the object.
+    const start = content.indexOf("{");
+    const end = content.lastIndexOf("}");
+    if (start === -1 || end < start) throw new Error("LLM reply was not JSON");
+    return JSON.parse(content.slice(start, end + 1));
   }
-
-  const content: string = (await res.json()).choices?.[0]?.message?.content ?? "";
-  // Tolerate code fences or stray text around the object.
-  const start = content.indexOf("{");
-  const end = content.lastIndexOf("}");
-  if (start === -1 || end < start) throw new Error("LLM reply was not JSON");
-  return JSON.parse(content.slice(start, end + 1));
 }

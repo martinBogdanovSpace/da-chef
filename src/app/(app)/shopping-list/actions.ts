@@ -7,6 +7,9 @@ import { getWeekStart } from "@/lib/week";
 import { aggregateIngredients } from "@/lib/aggregateIngredients";
 import { classifyIngredients, rememberSection } from "@/lib/sectionClassifier";
 import { isStoreSection, itemKey } from "@/lib/storeSections";
+import { scheduleMatching } from "@/lib/prices/matchQueue";
+import { categoryProducts, matchCategories, matchIngredients } from "@/lib/prices/matcher";
+import type { PricedProduct } from "@/lib/prices/pricing";
 
 async function requireHouseholdId() {
   return (await requireMember()).householdId;
@@ -65,6 +68,8 @@ export async function generateShoppingList(weekStartIso: string) {
     }),
   ]);
 
+  // Find store prices for new names after the response is sent; the list refreshes to show them.
+  scheduleMatching(householdId, aggregated.map((i) => i.name), { now: true });
   revalidatePath("/shopping-list");
 }
 
@@ -85,6 +90,7 @@ export async function addShoppingListItem(weekStartIso: string, name: string, qu
       section: sections.get(itemKey(cleanName)) ?? "other",
     },
   });
+  scheduleMatching(householdId, [cleanName], { now: true });
   revalidatePath("/shopping-list");
 }
 
@@ -149,5 +155,71 @@ export async function removePantryItem(id: string) {
   const item = await prisma.pantryItem.findUnique({ where: { id } });
   if (!item || item.householdId !== householdId) throw new Error("Item not found");
   await prisma.pantryItem.delete({ where: { id } });
+  revalidatePath("/shopping-list");
+}
+
+// ---- Store products for an item ----
+
+export type ProductPicker = {
+  category: number | null;
+  selectedIds: string[];
+  categories: { code: number; label: string }[];
+  products: PricedProduct[];
+};
+
+// What the "choose products" view needs: the item's current match and the products of its type.
+export async function getProductPicker(itemName: string): Promise<ProductPicker> {
+  const householdId = await requireHouseholdId();
+  const match = await prisma.ingredientMatch.findUnique({
+    where: { householdId_name: { householdId, name: itemKey(itemName) } },
+  });
+  const category = match?.category ?? null;
+  const [categories, products] = await Promise.all([
+    matchCategories(),
+    category === null ? Promise.resolve([]) : categoryProducts(category),
+  ]);
+  return { category, selectedIds: match?.productIds ?? [], categories, products };
+}
+
+export async function getCategoryProducts(category: number): Promise<PricedProduct[]> {
+  await requireHouseholdId();
+  return categoryProducts(category);
+}
+
+// The user's own choice of products for an ingredient; never replaced by the AI.
+export async function setIngredientProducts(itemName: string, category: number, productIds: string[]) {
+  const householdId = await requireHouseholdId();
+  const name = itemKey(itemName);
+  const valid = await prisma.product.findMany({
+    where: { id: { in: productIds }, category },
+    select: { id: true },
+  });
+  const data = { category, productIds: valid.map((p) => p.id), manual: true, matchedAt: new Date() };
+  await prisma.ingredientMatch.upsert({
+    where: { householdId_name: { householdId, name } },
+    create: { householdId, name, ...data },
+    update: data,
+  });
+  revalidatePath("/shopping-list");
+}
+
+export async function setIngredientNotSold(itemName: string) {
+  const householdId = await requireHouseholdId();
+  const name = itemKey(itemName);
+  const data = { category: null, productIds: [], manual: true, matchedAt: new Date() };
+  await prisma.ingredientMatch.upsert({
+    where: { householdId_name: { householdId, name } },
+    create: { householdId, name, ...data },
+    update: data,
+  });
+  revalidatePath("/shopping-list");
+}
+
+// Forgets the match (also a hand-picked one) and lets the AI look again, right away.
+export async function rematchIngredient(itemName: string) {
+  const householdId = await requireHouseholdId();
+  const name = itemKey(itemName);
+  await prisma.ingredientMatch.deleteMany({ where: { householdId, name } });
+  await matchIngredients(householdId, [name], { budgetMs: 30_000 });
   revalidatePath("/shopping-list");
 }

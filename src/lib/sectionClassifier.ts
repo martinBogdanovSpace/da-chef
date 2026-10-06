@@ -24,7 +24,7 @@ async function askLlm(names: string[]): Promise<Map<string, StoreSection>> {
           { role: "system", content: PROMPT },
           { role: "user", content: JSON.stringify(batch) },
         ],
-        1500
+        { maxTokens: 1500, waitForRateLimitMs: 20_000 }
       )) as Record<string, unknown>;
       for (const [name, section] of Object.entries(reply)) {
         if (isStoreSection(section)) result.set(itemKey(name), section);

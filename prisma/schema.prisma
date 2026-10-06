@@ -23,6 +23,7 @@ model Household {
   weekTemplates      WeekTemplate[]
   pantryItems        PantryItem[]
   ingredientSections IngredientSection[]
+  ingredientMatches  IngredientMatch[]
 }
 
 model User {
@@ -204,6 +205,7 @@ model Product {
   packAmount Float?
   packUnit   String? // "g" | "ml" | "pcs" | "kg" (price is per kg)
   packApprox Boolean  @default(false) // "ок. 0,7 кг": a rough weight
+  packSource String? // "name" (read from the name) | "category" (sold by weight) | "ai" (estimated)
   priceDate  DateTime // date of the data the price comes from
   firstSeen  DateTime
   lastSeen   DateTime
@@ -221,4 +223,21 @@ model PriceImport {
   importedAt DateTime @default(now())
 
   @@id([chain, date])
+}
+
+// Which store products an ingredient name (as used in the household's recipes) can be bought as.
+// Found by the AI in two steps (product type, then fitting products) or chosen by hand;
+// the cheapest fitting product of each chain is used at today's prices.
+model IngredientMatch {
+  householdId   String
+  name          String // lowercase, trimmed (itemKey)
+  category      Int? // official product type; null when the price data doesn't cover it
+  productIds    String[] // fitting products, any chain
+  gramsPerPiece Float? // typical weight of one piece ("2 бр лук"), to price counted ingredients
+  manual        Boolean  @default(false) // chosen by the user; never replaced automatically
+  matchedAt     DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@id([householdId, name])
 }

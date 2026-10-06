@@ -9,6 +9,9 @@ import { ShoppingList } from "@/components/ShoppingList";
 import { AddShoppingItemForm } from "@/components/AddShoppingItemForm";
 import { PendingButton } from "@/components/PendingButton";
 import { LiveRefresh } from "@/components/LiveRefresh";
+import { loadMatches } from "@/lib/prices/matcher";
+import { scheduleMatching } from "@/lib/prices/matchQueue";
+import { cheapestByChain, type ItemPrice } from "@/lib/prices/pricing";
 import { generateShoppingList, clearShoppingList } from "./actions";
 
 export default async function ShoppingListPage({
@@ -39,6 +42,31 @@ export default async function ShoppingListPage({
     }),
   ]);
   const remaining = items.filter((i) => !i.checked).length;
+
+  // Store prices per item; names without a match are matched in the background.
+  const matches = await loadMatches(householdId, items.map((i) => i.name));
+  const prices: Record<string, ItemPrice> = {};
+  let newestPrice: Date | null = null;
+  for (const item of items) {
+    const match = matches.get(itemKey(item.name));
+    if (!match) {
+      prices[item.id] = { state: "pending" };
+    } else if (match.category === null) {
+      prices[item.id] = { state: "none", manual: match.manual };
+    } else {
+      prices[item.id] = {
+        state: "matched",
+        manual: match.manual,
+        category: match.category,
+        offers: cheapestByChain(match.products),
+      };
+      for (const p of match.products) if (!newestPrice || p.priceDate > newestPrice) newestPrice = p.priceDate;
+    }
+  }
+  scheduleMatching(householdId, items.filter((i) => !matches.has(itemKey(i.name))).map((i) => i.name));
+  const priceDateLabel = newestPrice
+    ? newestPrice.toLocaleDateString(t.meta.intlLocale, { day: "numeric", month: "short", timeZone: "UTC" })
+    : null;
 
   // Pantry items this week's recipes call for, which the generated list leaves out.
   const pantryKeys = new Set(pantry.map((p) => p.name));
@@ -104,7 +132,13 @@ export default async function ShoppingListPage({
         <AddShoppingItemForm weekStartIso={weekStartIso} />
       </div>
 
-      <ShoppingList items={items} pantry={pantry} rangeLabel={rangeLabel} />
+      <ShoppingList
+        items={items}
+        pantry={pantry}
+        rangeLabel={rangeLabel}
+        prices={prices}
+        priceDateLabel={priceDateLabel}
+      />
     </div>
   );
 }

@@ -55,7 +55,7 @@ const num = (s: string) => parseFloat(s.replace(",", "."));
 
 // Pack size from a product name: "Брашно 1 кг" -> 1000 g, "Сирене 2x350g" -> 700 g,
 // "Бял боб (ОНТ 400g)" -> 400 g drained, "Домати на кг" -> sold per kg,
-// "Пиле, ок. 1,4 кг" -> about 1400 g. Returns null when the name doesn't say.
+// "Пиле, ок. 1,4 кг" -> sold per kg. Returns null when the name doesn't say.
 export function parsePackSize(name: string): ParsedPack | null {
   const text = name.toLocaleLowerCase("bg").replace(/\s+/g, " ");
 
@@ -78,11 +78,13 @@ export function parsePackSize(name: string): ParsedPack | null {
   // "500 г", "1кг-плик", "ок. 0,7 кг", "~6кг". The last one wins: in "ракия 21г. 0,7л" the
   // first is the age, and in "Боб 425мл/410 г" the weight comes last.
   const singles = [
-    ...text.matchAll(new RegExp(String.raw`(ок\.?\s*|~\s*)?${NUMBER}\s*(${UNIT_PATTERN})\.?${NOT_LETTER}`, "gu")),
+    ...text.matchAll(new RegExp(String.raw`(около\s*|ок\.?\s*|~\s*)?${NUMBER}\s*(${UNIT_PATTERN})\.?${NOT_LETTER}`, "gu")),
   ];
   const single = singles.at(-1);
   if (single) {
     const u = UNITS[single[3]];
+    // "Пиле, ок. 1,4 кг", "Пилешко филе около 2кг": a rough weight means the price is per kg.
+    if (single[1] && u.unit === "g") return { amount: 1, unit: "kg", approx: false };
     return { amount: num(single[2]) * u.factor, unit: u.unit, approx: Boolean(single[1]) };
   }
 

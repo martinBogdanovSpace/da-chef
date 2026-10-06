@@ -341,7 +341,7 @@ export async function planWeekWithAi(weekStartIso: string, wish: string, rawOpti
             .join("\n\n"),
         },
       ],
-      2500
+      { maxTokens: 2500, waitForRateLimitMs: 15_000 }
     );
   } catch (err) {
     console.error("AI week plan failed", err);

@@ -212,7 +212,7 @@ export async function estimateNutrition(id: string): Promise<{ nutrition: Nutrit
         { role: "system", content: NUTRITION_PROMPT },
         { role: "user", content: `Recipe: ${recipe.title}\nServings: ${recipe.servings}\nIngredients:\n${list}` },
       ],
-      800
+      { maxTokens: 800, waitForRateLimitMs: 10_000 }
     );
     const nutrition = parseNutrition(reply);
     if (!nutrition) return { error: "failed" };

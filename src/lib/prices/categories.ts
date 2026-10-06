@@ -100,6 +100,20 @@ export function categoryLabel(code: number): string {
   return LABELS[code] ?? `Категория ${code}`;
 }
 
+// Wholesale counter goods (cheese and kashkaval by the bucket or wheel, loose cottage cheese):
+// always priced per kg, whatever weight the name mentions, and too big to match recipes to.
+export const WHOLESALE_CATEGORIES = new Set([8, 10, 13]);
+
+// Fresh meat, poultry, fish, fruit and vegetables: with no size in the name, the price is per kg.
+const SOLD_BY_WEIGHT = new Set([15, 16, 17, 18, 19, 20, 21, 22, 25, 29, 30, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]);
+
+// Pack size implied by the category when the name doesn't give one (or, for wholesale, always).
+export function categoryPack(code: number, nameHasSize: boolean): { amount: 1; unit: "kg" } | null {
+  if (WHOLESALE_CATEGORIES.has(code)) return { amount: 1, unit: "kg" };
+  if (!nameHasSize && SOLD_BY_WEIGHT.has(code)) return { amount: 1, unit: "kg" };
+  return null;
+}
+
 // Products we keep: anything you might cook with, eat or drink. Baby food, tobacco,
 // household goods, cosmetics and pharmacy items are left out of the import.
 export function isKeptCategory(code: number): boolean {
