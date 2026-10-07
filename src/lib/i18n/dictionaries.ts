@@ -350,6 +350,10 @@ const bg = {
       totalsHint: "За още некупените продукти, в цели опаковки.",
       bestMix: "Най-изгодно от двата",
       coverage: (n: number, total: number) => `${n} от ${total}`,
+      billaOffer: "Оферта в Billa",
+      offerUntil: (date: string) => `до ${date}`,
+      cardOnly: "с Billa Card",
+      withDeals: "С офертите на Billa",
       unpriced: (n: number) => (n === 1 ? "1 продукт е без цена." : `${n} продукта са без цена.`),
     },
     sections: {
@@ -763,6 +767,10 @@ const en: Dictionary = {
       totalsHint: "For the items not bought yet, in whole packs.",
       bestMix: "Cheapest of both",
       coverage: (n, total) => `${n} of ${total}`,
+      billaOffer: "Billa offer",
+      offerUntil: (date) => `until ${date}`,
+      cardOnly: "with Billa Card",
+      withDeals: "With Billa's offers",
       unpriced: (n) => (n === 1 ? "1 item has no price." : `${n} items have no price.`),
     },
     sections: {

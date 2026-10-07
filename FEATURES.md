@@ -90,7 +90,7 @@ Code: `planner/actions.ts`, `PlannerMenus.tsx`, `src/lib/week.ts`.
 - **5.7 Live sync.** The page refreshes every 5 seconds while visible, so household members see each other's ticks in the store (`LiveRefresh.tsx`).
 - **5.8 Prices per item.** See section 6.
 
-## 6. Store prices (Lidl and Kaufland)
+## 6. Store prices (Lidl, Kaufland, and Billa offers)
 
 - **6.1 Daily price import** from the official Bulgarian "Колко струва" open data.
   - Runs in GitHub Actions at 06:15 UTC (`.github/workflows/import-prices.yml`, `scripts/import-prices.ts`).
@@ -109,6 +109,11 @@ Code: `planner/actions.ts`, `PlannerMenus.tsx`, `src/lib/week.ts`.
   - one total per shop and a "Cheapest of both" mix
   - coverage ("N of M priced")
   - the date of the price data
+  - a "With Billa's offers" line, when Billa's offers make the bill cheaper or price more items
+- **6.6 Billa brochure offers.** Billa isn't in the open data, so only its weekly promos are used. See `src/lib/prices/billa.ts`.
+  - **Import:** `scripts/import-billa.ts` reads the current and the upcoming brochure from Billa's accessible brochure site (ssbbilla.site). It captures name, promo and old price, validity dates, "Billa Card" and limits. One row per offer and week. It runs daily as the `billa` job in `import-prices.yml`. Offers that ended over 2 weeks ago are deleted.
+  - **Matching:** offers are matched by name, not by product type, so offers outside the official types count too (e.g. Philadelphia). Offers sharing a word stem with the ingredient go to the AI, which keeps the ones that fit (`matchDeals` in `matcher.ts`). Each name is checked again after every new import. Results are stored in `IngredientMatch.offerIds`, kept apart from the Lidl and Kaufland matches.
+  - **Display:** a tag with the Billa price in the item's price line, and a "Billa offer · until …" card in the item sheet (with a "Billa Card" label and conditions). Recipe, day and week costs ignore Billa, since offers last a week.
 
 ## 7. AI cooking assistant ("Ask the chef")
 

@@ -208,10 +208,12 @@ model RateLimitHit {
 // A chain's product with its current price, from the official "Колко струва" open data.
 // Chains price nationally, so one row per product; rows are only added or updated, never
 // removed because a day's file is missing or partial (lastSeen shows how fresh it is).
+// Billa isn't in that data: its rows are this week's and next week's brochure offers, one row per
+// offer and week, valid from validFrom to validTo.
 model Product {
-  id         String   @id @default(cuid())
-  chain      String // "lidl" | "kaufland"
-  code       String // the chain's product code
+  id         String    @id @default(cuid())
+  chain      String // "lidl" | "kaufland" | "billa"
+  code       String // the chain's product code; for Billa "<validFrom>:<name>"
   name       String
   searchName String // lowercase, Latin look-alike letters turned Cyrillic, for matching
   category   Int // official product type code, see lib/prices/categories
@@ -220,14 +222,20 @@ model Product {
   // Pack size parsed from the name: amount in g / ml / pcs, or per kg when sold by weight.
   packAmount Float?
   packUnit   String? // "g" | "ml" | "pcs" | "kg" (price is per kg)
-  packApprox Boolean  @default(false) // "ок. 0,7 кг": a rough weight
+  packApprox Boolean   @default(false) // "ок. 0,7 кг": a rough weight
   packSource String? // "name" (read from the name) | "category" (sold by weight) | "ai" (estimated)
   priceDate  DateTime // date of the data the price comes from
   firstSeen  DateTime
   lastSeen   DateTime
+  // Brochure offers only (Billa): first and last day of the offer, and its conditions.
+  validFrom  DateTime?
+  validTo    DateTime?
+  cardOnly   Boolean   @default(false) // the price needs a Billa Card
+  offerNote  String? // e.g. "До 5 бр. на клиент на ден"
 
   @@unique([chain, code])
   @@index([category])
+  @@index([chain, validTo])
 }
 
 // Which day's file was imported for which chain, so reruns skip work already done.
@@ -245,13 +253,17 @@ model PriceImport {
 // Found by the AI in two steps (product type, then fitting products) or chosen by hand;
 // the cheapest fitting product of each chain is used at today's prices.
 model IngredientMatch {
-  householdId   String
-  name          String // lowercase, trimmed (itemKey)
-  category      Int? // official product type; null when the price data doesn't cover it
-  productIds    String[] // fitting products, any chain
-  gramsPerPiece Float? // typical weight of one piece ("2 бр лук"), to price counted ingredients
-  manual        Boolean  @default(false) // chosen by the user; never replaced automatically
-  matchedAt     DateTime @default(now())
+  householdId     String
+  name            String // lowercase, trimmed (itemKey)
+  category        Int? // official product type; null when the price data doesn't cover it
+  productIds      String[] // fitting products, any chain
+  gramsPerPiece   Float? // typical weight of one piece ("2 бр лук"), to price counted ingredients
+  manual          Boolean   @default(false) // chosen by the user; never replaced automatically
+  matchedAt       DateTime  @default(now())
+  // Billa brochure offers that fit (kept apart from productIds, which are the full-range chains), and
+  // when the offers were last checked for this name; they're checked again after each import.
+  offerIds        String[]  @default([])
+  offersCheckedAt DateTime?
 
   household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 

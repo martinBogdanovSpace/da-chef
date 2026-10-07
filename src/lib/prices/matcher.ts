@@ -3,7 +3,8 @@ import { completeJson, isLlmConfigured } from "@/lib/llm";
 import { itemKey } from "@/lib/storeSections";
 import { WHOLESALE_CATEGORIES, categoryLabel } from "./categories";
 import { searchName } from "./productName";
-import type { Chain, PricedProduct } from "./pricing";
+import { FULL_CHAINS, type Chain, type PricedProduct } from "./pricing";
+import { billaToday } from "./billa";
 
 // Products not reported for this long are treated as gone from the shelves.
 const FRESH_DAYS = 21;
@@ -18,6 +19,11 @@ function freshSince() {
   return new Date(Date.now() - FRESH_DAYS * 24 * 60 * 60 * 1000);
 }
 
+// Products of the full-range chains still on the shelves.
+function onShelf() {
+  return { chain: { in: FULL_CHAINS }, lastSeen: { gte: freshSince() } };
+}
+
 const productSelect = {
   id: true,
   chain: true,
@@ -27,6 +33,9 @@ const productSelect = {
   packAmount: true,
   packUnit: true,
   packApprox: true,
+  validTo: true,
+  cardOnly: true,
+  offerNote: true,
 } as const;
 
 const CATEGORY_PROMPT = `You map recipe ingredients (Bulgarian or English) to supermarket product types.
@@ -54,13 +63,18 @@ Reply with a single JSON object only:
 
 type Candidate = PricedProduct & { category: number; searchName: string };
 
-// Candidates most likely to fit first: sharing a word stem with the ingredient, then cheaper.
-function rankCandidates(ingredient: string, products: Candidate[]): Candidate[] {
+// How many of the ingredient's word stems a product's name shares.
+function stemScorer(ingredient: string): (p: { searchName: string }) => number {
   const stems = searchName(ingredient)
     .split(/[^\p{L}]+/u)
     .filter((w) => w.length >= 3)
     .map((w) => w.slice(0, 4));
-  const score = (p: Candidate) => stems.filter((s) => p.searchName.includes(s)).length;
+  return (p) => stems.filter((s) => p.searchName.includes(s)).length;
+}
+
+// Candidates most likely to fit first: sharing a word stem with the ingredient, then cheaper.
+function rankCandidates(ingredient: string, products: Candidate[]): Candidate[] {
+  const score = stemScorer(ingredient);
   return [...products]
     .sort((a, b) => score(b) - score(a) || a.price - b.price)
     .slice(0, MAX_CANDIDATES);
@@ -179,7 +193,7 @@ export async function matchIngredients(
 
   const products: Candidate[] = (
     await prisma.product.findMany({
-      where: { lastSeen: { gte: freshSince() } },
+      where: onShelf(),
       select: { ...productSelect, category: true, searchName: true },
     })
   ).map((p) => ({ ...p, chain: p.chain as Chain }));
@@ -278,18 +292,37 @@ export type IngredientOffer = {
   manual: boolean;
   gramsPerPiece: number | null;
   products: (PricedProduct & { priceDate: Date })[];
+  deals: PricedProduct[]; // Billa brochure offers valid today
+  dealsStale: boolean; // a newer brochure hasn't been checked for this name yet
 };
+
+// Brochure offers valid on `today` (or later, with `upcoming`).
+function dealWhere(upcoming = false) {
+  const today = billaToday();
+  return { chain: "billa", validTo: { gte: today }, ...(upcoming ? {} : { validFrom: { lte: today } }) };
+}
+
+// When the newest brochure offers came in; names checked before then are checked again.
+async function latestDealImport(): Promise<Date | null> {
+  const row = await prisma.product.aggregate({ where: { chain: "billa" }, _max: { firstSeen: true } });
+  return row._max.firstSeen;
+}
 
 // The match and its fitting products (still on the shelves) for each ingredient name, by itemKey.
 export async function loadMatches(householdId: string, names: string[]): Promise<Map<string, IngredientOffer>> {
   const keys = [...new Set(names.map(itemKey).filter(Boolean))];
   const matches = await prisma.ingredientMatch.findMany({ where: { householdId, name: { in: keys } } });
   const ids = [...new Set(matches.flatMap((m) => m.productIds))];
-  const products = await prisma.product.findMany({
-    where: { id: { in: ids }, lastSeen: { gte: freshSince() } },
-    select: { ...productSelect, priceDate: true },
-  });
-  const byId = new Map(products.map((p) => [p.id, { ...p, chain: p.chain as Chain }]));
+  const dealIds = [...new Set(matches.flatMap((m) => m.offerIds))];
+  const select = { ...productSelect, priceDate: true };
+  const [products, deals, latest] = await Promise.all([
+    prisma.product.findMany({ where: { id: { in: ids }, ...onShelf() }, select }),
+    dealIds.length > 0
+      ? prisma.product.findMany({ where: { id: { in: dealIds }, ...dealWhere() }, select })
+      : Promise.resolve([]),
+    latestDealImport(),
+  ]);
+  const byId = new Map([...products, ...deals].map((p) => [p.id, { ...p, chain: p.chain as Chain }]));
   return new Map(
     matches.map((m) => [
       m.name,
@@ -298,16 +331,101 @@ export async function loadMatches(householdId: string, names: string[]): Promise
         manual: m.manual,
         gramsPerPiece: m.gramsPerPiece,
         products: m.productIds.map((id) => byId.get(id)).filter((p) => p !== undefined),
+        deals: m.offerIds.map((id) => byId.get(id)).filter((p) => p !== undefined),
+        dealsStale: latest !== null && (!m.offersCheckedAt || m.offersCheckedAt < latest),
       },
     ])
   );
+}
+
+const MAX_DEAL_CANDIDATES = 12;
+
+// Finds which Billa brochure offers (this week's and next week's) fit the household's ingredient
+// names. Brochures cover far more than the official product types, so offers are found by name:
+// those sharing a word stem with the ingredient go to the AI, which keeps the ones that fit.
+// Each name is checked once per brochure import.
+export async function matchDeals(householdId: string, names: string[], { budgetMs = DEFAULT_BUDGET_MS } = {}) {
+  const deadline = Date.now() + budgetMs;
+  const latest = await latestDealImport();
+  if (!latest || !isLlmConfigured()) return;
+  const keys = [...new Set(names.map(itemKey).filter(Boolean))];
+  const todo = (await prisma.ingredientMatch.findMany({ where: { householdId, name: { in: keys } } })).filter(
+    (m) => !m.offersCheckedAt || m.offersCheckedAt < latest
+  );
+  if (todo.length === 0) return;
+
+  const offers: Candidate[] = (
+    await prisma.product.findMany({
+      where: dealWhere(true),
+      select: { ...productSelect, category: true, searchName: true },
+    })
+  ).map((p) => ({ ...p, chain: p.chain as Chain }));
+
+  const checked: string[] = [];
+  const pending: { name: string; candidates: Candidate[] }[] = [];
+  for (const match of todo) {
+    const score = stemScorer(match.name);
+    const candidates = offers
+      .map((p) => ({ p, s: score(p) }))
+      .filter((c) => c.s > 0)
+      .sort((a, b) => b.s - a.s || a.p.price - b.p.price)
+      .slice(0, MAX_DEAL_CANDIDATES)
+      .map((c) => c.p);
+    if (candidates.length === 0) checked.push(match.name);
+    else pending.push({ name: match.name, candidates });
+  }
+
+  const now = new Date();
+  if (checked.length > 0) {
+    await prisma.ingredientMatch.updateMany({
+      where: { householdId, name: { in: checked } },
+      data: { offerIds: [], offersCheckedAt: now },
+    });
+  }
+
+  // Same batching as product matching: a few ingredients per call.
+  const batches: (typeof pending)[] = [];
+  for (const item of pending) {
+    const last = batches.at(-1);
+    const size = last?.reduce((n, i) => n + i.candidates.length, 0) ?? Infinity;
+    if (last && size + item.candidates.length <= MAX_CANDIDATES_PER_CALL) last.push(item);
+    else batches.push([item]);
+  }
+  for (const batch of batches) {
+    try {
+      const reply = await chooseProducts(batch, deadline);
+      await prisma.$transaction([
+        ...batch.map((item) =>
+          prisma.ingredientMatch.update({
+            where: { householdId_name: { householdId, name: item.name } },
+            data: { offerIds: reply.choices.get(item.name)?.productIds ?? [], offersCheckedAt: now },
+          })
+        ),
+        ...[...reply.sizes].map(([id, size]) =>
+          prisma.product.updateMany({
+            where: { id, packUnit: null },
+            data: {
+              packAmount: size.amount,
+              packUnit: size.unit,
+              packApprox: size.unit !== "kg" && size.unit !== "pcs",
+              packSource: "ai",
+            },
+          })
+        ),
+      ]);
+    } catch (err) {
+      // Out of time or no usable reply; the rest is checked next time.
+      console.error("Billa offer matching failed", err);
+      return;
+    }
+  }
 }
 
 // Product types that can be matched to, for choosing by hand.
 export async function matchCategories(): Promise<{ code: number; label: string }[]> {
   const rows = await prisma.product.groupBy({
     by: ["category"],
-    where: { lastSeen: { gte: freshSince() }, category: { notIn: [...WHOLESALE_CATEGORIES] } },
+    where: { ...onShelf(), category: { notIn: [...WHOLESALE_CATEGORIES] } },
     orderBy: { category: "asc" },
   });
   return rows.map((r) => ({ code: r.category, label: categoryLabel(r.category) }));
@@ -316,7 +434,7 @@ export async function matchCategories(): Promise<{ code: number; label: string }
 // Products of a category (both chains, still on the shelves), for choosing by hand.
 export async function categoryProducts(category: number): Promise<PricedProduct[]> {
   const products = await prisma.product.findMany({
-    where: { category, lastSeen: { gte: freshSince() } },
+    where: { category, ...onShelf() },
     select: productSelect,
     orderBy: [{ chain: "asc" }, { price: "asc" }],
   });

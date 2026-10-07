@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { itemKey } from "@/lib/storeSections";
-import { matchIngredients } from "./matcher";
+import { matchDeals, matchIngredients } from "./matcher";
 
 // A name tried this recently isn't tried again, so a page that refreshes every few seconds
 // doesn't keep asking the AI about names it couldn't answer.
@@ -34,6 +34,7 @@ export function scheduleMatching(householdId: string, names: string[], { now = f
         if (batch.length === 0) break;
         for (const name of batch) lastTried.set(`${householdId}|${name}`, Date.now());
         await matchIngredients(householdId, batch);
+        await matchDeals(householdId, batch);
       }
     } catch (err) {
       console.error("Ingredient matching failed", err);

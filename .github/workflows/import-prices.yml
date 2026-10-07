@@ -1,4 +1,5 @@
-# Imports Lidl and Kaufland prices from the "Колко струва" open data once a day.
+# Imports Lidl and Kaufland prices from the "Колко струва" open data, and Billa's brochure
+# offers, once a day.
 # Needs a repository secret with Neon's direct (unpooled) connection string, named
 # DATABASE_URL_UNPOOLED (preferred) or DATABASE_URL.
 name: Import prices
@@ -27,5 +28,22 @@ jobs:
       - run: npx tsx scripts/import-prices.ts --days "$DAYS"
         env:
           DAYS: ${{ inputs.days || '3' }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+
+  # Billa isn't in the open data; its weekly brochure offers come from its accessible brochure
+  # site. A separate job, so one source failing doesn't stop the other.
+  billa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsx scripts/import-billa.ts
+        env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}

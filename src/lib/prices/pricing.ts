@@ -1,7 +1,11 @@
 // Price helpers shared by the server and the shopping list in the browser.
 
-export type Chain = "lidl" | "kaufland";
-export const CHAIN_NAMES: Record<Chain, string> = { lidl: "Lidl", kaufland: "Kaufland" };
+export type Chain = "lidl" | "kaufland" | "billa";
+export const CHAIN_NAMES: Record<Chain, string> = { lidl: "Lidl", kaufland: "Kaufland", billa: "Billa" };
+// Chains with their whole range in the price data. Billa only has its brochure offers, so it never
+// gets a full bill or a recipe cost of its own.
+export type FullChain = "lidl" | "kaufland";
+export const FULL_CHAINS: FullChain[] = ["lidl", "kaufland"];
 
 export type PricedProduct = {
   id: string;
@@ -12,6 +16,10 @@ export type PricedProduct = {
   packAmount: number | null;
   packUnit: string | null; // "g" | "ml" | "pcs" | "kg" (price per kg)
   packApprox: boolean;
+  // Brochure offers only: the last day of the offer and its conditions.
+  validTo?: Date | null;
+  cardOnly?: boolean;
+  offerNote?: string | null;
 };
 
 export type BaseUnit = "g" | "ml" | "pcs";
@@ -82,10 +90,17 @@ export function formatPack(p: PricedProduct, intlLocale: string): string | null 
 }
 
 // What the shopping list shows about an item's price.
+// `deal` is the best Billa brochure offer that fits, if there is one this week.
 export type ItemPrice =
   | { state: "pending" } // not matched yet; the AI is on it
-  | { state: "none"; manual: boolean } // not in the price data, or marked as not sold
-  | { state: "matched"; manual: boolean; category: number; offers: Partial<Record<Chain, Offer>> };
+  | { state: "none"; manual: boolean; deal?: Offer | null } // not in the price data, or marked as not sold
+  | {
+      state: "matched";
+      manual: boolean;
+      category: number;
+      offers: Partial<Record<FullChain, Offer>>;
+      deal?: Offer | null;
+    };
 
 // ---- What a needed quantity costs ----
 
@@ -176,33 +191,41 @@ export function bestOffers(
 }
 
 export type ListTotals = {
-  perChain: Record<Chain, { total: number; items: number }>;
+  perChain: Record<FullChain, { total: number; items: number }>;
   combined: { total: number; items: number };
+  // Like combined, but also taking Billa's offers where they're cheaper.
+  withDeals: { total: number; items: number };
   unpriced: number; // items with no price at any chain
   itemCount: number;
 };
 
 // Totals of what's left to buy, per chain and buying each item where it's cheapest.
-export function listTotals(offersPerItem: Partial<Record<Chain, Offer>>[]): ListTotals {
+export function listTotals(items: { offers: Partial<Record<FullChain, Offer>>; deal?: Offer | null }[]): ListTotals {
   const totals: ListTotals = {
     perChain: { lidl: { total: 0, items: 0 }, kaufland: { total: 0, items: 0 } },
     combined: { total: 0, items: 0 },
+    withDeals: { total: 0, items: 0 },
     unpriced: 0,
-    itemCount: offersPerItem.length,
+    itemCount: items.length,
   };
-  for (const offers of offersPerItem) {
+  for (const { offers, deal } of items) {
     let cheapest: number | null = null;
-    for (const chain of ["lidl", "kaufland"] as Chain[]) {
+    for (const chain of FULL_CHAINS) {
       const cost = offers[chain]?.cost;
       if (cost == null) continue;
       totals.perChain[chain].total += cost;
       totals.perChain[chain].items++;
       cheapest = cheapest === null ? cost : Math.min(cheapest, cost);
     }
-    if (cheapest === null) totals.unpriced++;
-    else {
+    if (cheapest !== null) {
       totals.combined.total += cheapest;
       totals.combined.items++;
+    }
+    const best = deal?.cost != null && (cheapest === null || deal.cost < cheapest) ? deal.cost : cheapest;
+    if (best === null) totals.unpriced++;
+    else {
+      totals.withDeals.total += best;
+      totals.withDeals.items++;
     }
   }
   return totals;

@@ -51,19 +51,30 @@ export default async function ShoppingListPage({
     const match = matches.get(itemKey(item.name));
     if (!match) {
       prices[item.id] = { state: "pending" };
-    } else if (match.category === null) {
-      prices[item.id] = { state: "none", manual: match.manual };
+      continue;
+    }
+    const need = toNeed(item.quantity, item.unit);
+    // Billa only has brochure offers, so it's shown apart from the full-range shops.
+    const deal = bestOffers(match.deals, need, match.gramsPerPiece).billa ?? null;
+    if (match.category === null) {
+      prices[item.id] = { state: "none", manual: match.manual, deal };
     } else {
+      const { lidl, kaufland } = bestOffers(match.products, need, match.gramsPerPiece);
       prices[item.id] = {
         state: "matched",
         manual: match.manual,
         category: match.category,
-        offers: bestOffers(match.products, toNeed(item.quantity, item.unit), match.gramsPerPiece),
+        offers: { lidl, kaufland },
+        deal,
       };
       for (const p of match.products) if (!newestPrice || p.priceDate > newestPrice) newestPrice = p.priceDate;
     }
   }
-  scheduleMatching(householdId, items.filter((i) => !matches.has(itemKey(i.name))).map((i) => i.name));
+  // New names are matched in the background, and names are checked against each new Billa brochure.
+  scheduleMatching(
+    householdId,
+    items.filter((i) => matches.get(itemKey(i.name))?.dealsStale ?? true).map((i) => i.name)
+  );
   const priceDateLabel = newestPrice
     ? newestPrice.toLocaleDateString(t.meta.intlLocale, { day: "numeric", month: "short", timeZone: "UTC" })
     : null;
