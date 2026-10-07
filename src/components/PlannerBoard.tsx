@@ -18,6 +18,7 @@ import {
 import {
   BookOpen,
   CalendarRange,
+  CircleCheck,
   Dices,
   GripVertical,
   Repeat,
@@ -34,6 +35,7 @@ import {
   randomizeDay,
   randomizeWeek,
   removeMealPlanEntry,
+  setDayDone,
   setLeftover,
   type PlannedEntry,
   type RandomResult,
@@ -52,6 +54,13 @@ function todayInWeek(weekStartIso: string): number | null {
   const localToday = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   if (weekStartParam(getWeekStart(localToday)) !== weekStartIso) return null;
   return (now.getDay() + 6) % 7;
+}
+
+// Whether the shown week is before, at or after the viewer's current week.
+function weekRelation(weekStartIso: string): "past" | "current" | "future" {
+  const now = new Date();
+  const current = weekStartParam(getWeekStart(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))));
+  return weekStartIso < current ? "past" : weekStartIso > current ? "future" : "current";
 }
 
 const noopSubscribe = () => () => {};
@@ -89,6 +98,8 @@ type Props = {
   categories: CategoryOption[];
   templates: TemplateSummary[];
   initialEntries: PlannedEntry[];
+  // Days marked as done: locked, and left out of the shopping list.
+  initialDoneDays: number[];
   // Estimated cost of each recipe as cooked (null when not priced yet).
   costs: Record<string, RecipeCost | null>;
 };
@@ -112,9 +123,19 @@ function mealsCost(entries: PlannedEntry[], costs: Record<string, RecipeCost | n
   return { total, complete, priced };
 }
 
-export function PlannerBoard({ weekStartIso, days, recipes, categories, templates, initialEntries, costs }: Props) {
+export function PlannerBoard({
+  weekStartIso,
+  days,
+  recipes,
+  categories,
+  templates,
+  initialEntries,
+  initialDoneDays,
+  costs,
+}: Props) {
   const t = useT();
   const [entries, setEntries] = useState(initialEntries);
+  const [doneDays, setDoneDays] = useState(() => new Set(initialDoneDays));
   const [dragTitle, setDragTitle] = useState<string | null>(null);
   const [openEntryId, setOpenEntryId] = useState<string | null>(null);
   const [menu, setMenu] = useState<"random" | "week" | null>(null);
@@ -133,6 +154,14 @@ export function PlannerBoard({ weekStartIso, days, recipes, categories, template
     () => todayInWeek(weekStartIso),
     () => null
   );
+  const relation = useSyncExternalStore(
+    noopSubscribe,
+    () => weekRelation(weekStartIso),
+    () => null
+  );
+  // A day can be marked done once it has started: any day of a past week, or today and before.
+  const hasStarted = (dayOfWeek: number) =>
+    relation === "past" || (relation === "current" && today !== null && dayOfWeek <= today);
 
   const titleById = useMemo(() => new Map(recipes.map((r) => [r.id, r.title])), [recipes]);
   const titleOf = (recipeId: string) => titleById.get(recipeId) ?? t.planner.recipeFallback;
@@ -177,6 +206,7 @@ export function PlannerBoard({ weekStartIso, days, recipes, categories, template
     const target = event.over?.data.current as Cell | undefined;
     if (!data || !target) return;
     const { dayOfWeek, slot } = target;
+    if (doneDays.has(dayOfWeek)) return;
 
     if ("recipe" in data) {
       const tempId = `temp-${Date.now()}`;
@@ -223,6 +253,24 @@ export function PlannerBoard({ weekStartIso, days, recipes, categories, template
     run(async () => {
       await setLeftover(entry.id, !entry.isLeftover);
     }, previous);
+  }
+
+  function handleToggleDone(dayOfWeek: number) {
+    const done = !doneDays.has(dayOfWeek);
+    const previous = doneDays;
+    const next = new Set(doneDays);
+    if (done) next.add(dayOfWeek);
+    else next.delete(dayOfWeek);
+    setDoneDays(next);
+    setNotice(null);
+    startTransition(async () => {
+      try {
+        await setDayDone(weekStartIso, dayOfWeek, done);
+      } catch {
+        setDoneDays(previous);
+        setNotice(t.common.somethingWrong);
+      }
+    });
   }
 
   function handleRandomizeDay(dayOfWeek: number) {
@@ -314,6 +362,9 @@ export function PlannerBoard({ weekStartIso, days, recipes, categories, template
             name={day.name}
             dateLabel={day.dateLabel}
             isToday={today === day.dayOfWeek}
+            done={doneDays.has(day.dayOfWeek)}
+            canToggleDone={doneDays.has(day.dayOfWeek) || hasStarted(day.dayOfWeek)}
+            onToggleDone={() => handleToggleDone(day.dayOfWeek)}
             entries={entries.filter((e) => e.dayOfWeek === day.dayOfWeek)}
             costs={costs}
             titleOf={titleOf}
@@ -343,34 +394,41 @@ export function PlannerBoard({ weekStartIso, days, recipes, categories, template
               <BookOpen className="h-5 w-5 text-forest" />
               {t.planner.openRecipe}
             </Link>
-            {!openEntry.isLeftover && openEntry.dayOfWeek < 6 && (
-              <button
-                type="button"
-                onClick={() => handleLeftoversNextDay(openEntry.id)}
-                className={sheetActionClass}
-              >
-                <Repeat className="h-5 w-5 text-forest" />
-                {t.planner.leftoversNextDay}
-              </button>
+            {/* A done day is locked: its meals can only be looked at. */}
+            {!doneDays.has(openEntry.dayOfWeek) && (
+              <>
+                {!openEntry.isLeftover && openEntry.dayOfWeek < 6 && !doneDays.has(openEntry.dayOfWeek + 1) && (
+                  <button
+                    type="button"
+                    onClick={() => handleLeftoversNextDay(openEntry.id)}
+                    className={sheetActionClass}
+                  >
+                    <Repeat className="h-5 w-5 text-forest" />
+                    {t.planner.leftoversNextDay}
+                  </button>
+                )}
+                <button type="button" onClick={() => handleToggleLeftover(openEntry)} className={sheetActionClass}>
+                  {openEntry.isLeftover ? (
+                    <Undo2 className="h-5 w-5 text-forest" />
+                  ) : (
+                    <Repeat className="h-5 w-5 text-forest" />
+                  )}
+                  {openEntry.isLeftover ? t.planner.unmarkLeftover : t.planner.markLeftover}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRemove(openEntry.id)}
+                  className={`${sheetActionClass} text-terracotta-dark`}
+                >
+                  <Trash2 className="h-5 w-5" />
+                  {t.planner.removeFromDay}
+                </button>
+              </>
             )}
-            <button type="button" onClick={() => handleToggleLeftover(openEntry)} className={sheetActionClass}>
-              {openEntry.isLeftover ? (
-                <Undo2 className="h-5 w-5 text-forest" />
-              ) : (
-                <Repeat className="h-5 w-5 text-forest" />
-              )}
-              {openEntry.isLeftover ? t.planner.unmarkLeftover : t.planner.markLeftover}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleRemove(openEntry.id)}
-              className={`${sheetActionClass} text-terracotta-dark`}
-            >
-              <Trash2 className="h-5 w-5" />
-              {t.planner.removeFromDay}
-            </button>
           </div>
-          <p className="mt-3 text-xs text-subtle">{t.planner.leftoverHint}</p>
+          <p className="mt-3 text-xs text-subtle">
+            {doneDays.has(openEntry.dayOfWeek) ? t.planner.doneHint : t.planner.leftoverHint}
+          </p>
         </Sheet>
       )}
 
@@ -443,6 +501,8 @@ type DayCardProps = {
   name: string;
   dateLabel: string;
   isToday: boolean;
+  done: boolean;
+  canToggleDone: boolean;
   entries: PlannedEntry[];
   costs: Record<string, RecipeCost | null>;
   titleOf: (recipeId: string) => string;
@@ -451,6 +511,7 @@ type DayCardProps = {
   onOpen: (id: string) => void;
   onRemove: (id: string) => void;
   onRandomize: () => void;
+  onToggleDone: () => void;
 };
 
 function WeekCost({ entries, costs }: { entries: PlannedEntry[]; costs: Record<string, RecipeCost | null> }) {
@@ -475,6 +536,8 @@ function DayCard({
   name,
   dateLabel,
   isToday,
+  done,
+  canToggleDone,
   entries,
   costs,
   titleOf,
@@ -483,24 +546,33 @@ function DayCard({
   onOpen,
   onRemove,
   onRandomize,
+  onToggleDone,
 }: DayCardProps) {
   const t = useT();
   const day = mealsCost(entries, costs);
 
   return (
     <div
-      className={`rounded-2xl border bg-surface px-4 pb-2 pt-3 shadow-[0_1px_3px_rgba(60,45,25,0.06)] ${
-        isToday ? "border-forest ring-1 ring-forest" : "border-line"
+      className={`rounded-2xl border px-4 pb-2 pt-3 ${
+        done
+          ? "border-line bg-cream-200/60"
+          : `bg-surface shadow-[0_1px_3px_rgba(60,45,25,0.06)] ${isToday ? "border-forest ring-1 ring-forest" : "border-line"}`
       }`}
     >
       <div className="flex items-center justify-between">
         <div className="flex items-baseline gap-2">
-          <p className="font-serif text-lg font-semibold text-ink">{name}</p>
+          <p className={`font-serif text-lg font-semibold ${done ? "text-muted" : "text-ink"}`}>{name}</p>
           <p className="text-xs font-medium text-subtle">{dateLabel}</p>
-          {isToday && (
-            <span className="self-center rounded-full bg-forest px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-cream">
-              {t.planner.today}
+          {done ? (
+            <span className="self-center rounded-full bg-forest-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-forest">
+              {t.planner.done}
             </span>
+          ) : (
+            isToday && (
+              <span className="self-center rounded-full bg-forest px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-cream">
+                {t.planner.today}
+              </span>
+            )
           )}
         </div>
         <div className="flex items-center gap-1">
@@ -509,16 +581,33 @@ function DayCard({
               {t.planner.dayCost(formatEuro(day.total, t.meta.intlLocale))}
             </span>
           )}
-          <button
-            type="button"
-            onClick={onRandomize}
-            disabled={disabled}
-            title={t.planner.randomizeDay}
-            aria-label={t.planner.randomizeDay}
-            className="rounded-lg p-1.5 text-subtle hover:bg-cream-200 hover:text-ink-soft disabled:opacity-40"
-          >
-            <Dices className="h-4 w-4" />
-          </button>
+          {!done && (
+            <button
+              type="button"
+              onClick={onRandomize}
+              disabled={disabled}
+              title={t.planner.randomizeDay}
+              aria-label={t.planner.randomizeDay}
+              className="rounded-lg p-1.5 text-subtle hover:bg-cream-200 hover:text-ink-soft disabled:opacity-40"
+            >
+              <Dices className="h-4 w-4" />
+            </button>
+          )}
+          {canToggleDone && (
+            <button
+              type="button"
+              onClick={onToggleDone}
+              disabled={disabled}
+              aria-pressed={done}
+              title={done ? t.planner.reopenDay : t.planner.markDone}
+              aria-label={done ? t.planner.reopenDay : t.planner.markDone}
+              className={`rounded-lg p-1.5 disabled:opacity-40 ${
+                done ? "text-forest hover:bg-forest-50" : "text-subtle hover:bg-cream-200 hover:text-forest"
+              }`}
+            >
+              <CircleCheck className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -531,6 +620,7 @@ function DayCard({
             entries={entries.filter((e) => e.slot === slot)}
             titleOf={titleOf}
             dragging={dragging}
+            locked={done}
             onOpen={onOpen}
             onRemove={onRemove}
           />
@@ -546,15 +636,17 @@ type SlotRowProps = {
   entries: PlannedEntry[];
   titleOf: (recipeId: string) => string;
   dragging: boolean;
+  locked: boolean; // the day is done: nothing can be dropped, moved or removed
   onOpen: (id: string) => void;
   onRemove: (id: string) => void;
 };
 
-function SlotRow({ dayOfWeek, slot, entries, titleOf, dragging, onOpen, onRemove }: SlotRowProps) {
+function SlotRow({ dayOfWeek, slot, entries, titleOf, dragging, locked, onOpen, onRemove }: SlotRowProps) {
   const t = useT();
   const { setNodeRef, isOver } = useDroppable({
     id: `cell-${dayOfWeek}-${slot}`,
     data: { dayOfWeek, slot } satisfies Cell,
+    disabled: locked,
   });
 
   return (
@@ -570,10 +662,10 @@ function SlotRow({ dayOfWeek, slot, entries, titleOf, dragging, onOpen, onRemove
       {entries.length === 0 ? (
         <div
           className={`flex min-h-8 flex-1 items-center rounded-lg text-sm ${
-            dragging ? "justify-center border border-dashed border-line-strong text-subtle" : "text-faint"
+            dragging && !locked ? "justify-center border border-dashed border-line-strong text-subtle" : "text-faint"
           }`}
         >
-          {dragging ? t.planner.dropHere : "—"}
+          {dragging && !locked ? t.planner.dropHere : "—"}
         </div>
       ) : (
         <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
@@ -582,6 +674,7 @@ function SlotRow({ dayOfWeek, slot, entries, titleOf, dragging, onOpen, onRemove
               key={entry.id}
               entry={entry}
               title={titleOf(entry.recipeId)}
+              locked={locked}
               onOpen={() => onOpen(entry.id)}
               onRemove={() => onRemove(entry.id)}
             />
@@ -595,26 +688,29 @@ function SlotRow({ dayOfWeek, slot, entries, titleOf, dragging, onOpen, onRemove
 type PlannedChipProps = {
   entry: PlannedEntry;
   title: string;
+  locked: boolean;
   onOpen: () => void;
   onRemove: () => void;
 };
 
-function PlannedChip({ entry, title, onOpen, onRemove }: PlannedChipProps) {
+function PlannedChip({ entry, title, locked, onOpen, onRemove }: PlannedChipProps) {
   const t = useT();
   const saving = entry.id.startsWith("temp-");
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `entry-${entry.id}`,
     data: { entry, title } satisfies DragData,
-    disabled: saving,
+    disabled: saving || locked,
   });
 
   return (
     <li
       ref={setNodeRef}
       className={`flex max-w-full items-center rounded-full text-sm font-medium ${
-        entry.isLeftover
-          ? "border border-dashed border-line-strong bg-cream text-ink-soft"
-          : "bg-terracotta-50 text-terracotta-dark ring-1 ring-terracotta-200"
+        locked
+          ? "bg-cream text-muted ring-1 ring-line"
+          : entry.isLeftover
+            ? "border border-dashed border-line-strong bg-cream text-ink-soft"
+            : "bg-terracotta-50 text-terracotta-dark ring-1 ring-terracotta-200"
       } ${isDragging ? "opacity-40" : ""} ${saving ? "opacity-60" : ""}`}
     >
       <button
@@ -623,20 +719,24 @@ function PlannedChip({ entry, title, onOpen, onRemove }: PlannedChipProps) {
         {...listeners}
         onClick={onOpen}
         disabled={saving}
-        className="flex min-w-0 cursor-grab touch-manipulation items-center gap-1 py-1.5 pl-3 pr-1 text-left active:cursor-grabbing"
+        className={`flex min-w-0 touch-manipulation items-center gap-1 py-1.5 pl-3 text-left ${
+          locked ? "pr-3" : "cursor-grab pr-1 active:cursor-grabbing"
+        }`}
       >
         {entry.isLeftover && <Repeat className="h-3.5 w-3.5 shrink-0 text-subtle" aria-label={t.planner.leftovers} />}
         <span className="truncate">{title}</span>
       </button>
-      <button
-        type="button"
-        onClick={onRemove}
-        disabled={saving}
-        aria-label={t.planner.removeFromDay}
-        className="mr-1 rounded-full p-0.5 hover:bg-terracotta-100 disabled:opacity-40"
-      >
-        <X className="h-3.5 w-3.5" />
-      </button>
+      {!locked && (
+        <button
+          type="button"
+          onClick={onRemove}
+          disabled={saving}
+          aria-label={t.planner.removeFromDay}
+          className="mr-1 rounded-full p-0.5 hover:bg-terracotta-100 disabled:opacity-40"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
     </li>
   );
 }

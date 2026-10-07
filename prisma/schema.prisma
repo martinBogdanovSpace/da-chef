@@ -25,6 +25,7 @@ model Household {
   ingredientSections IngredientSection[]
   ingredientMatches  IngredientMatch[]
   ingredientAliases  IngredientAlias[]
+  doneDays           DoneDay[]
 }
 
 model User {
@@ -128,6 +129,18 @@ model MealPlan {
   recipe    Recipe    @relation(fields: [recipeId], references: [id], onDelete: Cascade)
 
   @@index([householdId, weekStartDate, dayOfWeek])
+}
+
+// A planner day marked as done: it's locked, and its meals are left out of the shopping list.
+model DoneDay {
+  householdId   String
+  weekStartDate DateTime // the Monday of the week, like MealPlan
+  dayOfWeek     Int // 0 = Monday ... 6 = Sunday
+  createdAt     DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@id([householdId, weekStartDate, dayOfWeek])
 }
 
 model ShoppingListItem {

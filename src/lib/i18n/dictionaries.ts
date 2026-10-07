@@ -301,6 +301,10 @@ const bg = {
     removeFromDay: "Премахни от деня",
     recipeFallback: "Рецепта",
     today: "Днес",
+    done: "Минал",
+    markDone: "Отбележи деня като минал",
+    reopenDay: "Върни деня",
+    doneHint: "Денят е минал: не може да се променя и не влиза в списъка за пазаруване.",
     days: ["Понеделник", "Вторник", "Сряда", "Четвъртък", "Петък", "Събота", "Неделя"],
   },
   shopping: {
@@ -718,6 +722,10 @@ const en: Dictionary = {
     removeFromDay: "Remove from day",
     recipeFallback: "Recipe",
     today: "Today",
+    done: "Done",
+    markDone: "Mark the day as done",
+    reopenDay: "Reopen the day",
+    doneHint: "This day is done: it can't be changed and is left out of the shopping list.",
     days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
   },
   shopping: {

@@ -44,6 +44,31 @@ function assertCell(dayOfWeek: number, slot: number) {
   if (!SLOTS.includes(slot as (typeof SLOTS)[number])) throw new Error("Invalid slot");
 }
 
+// Days of the week marked as done: they're locked, and left out of the shopping list.
+async function doneDays(householdId: string, weekStartDate: Date): Promise<Set<number>> {
+  const rows = await prisma.doneDay.findMany({ where: { householdId, weekStartDate }, select: { dayOfWeek: true } });
+  return new Set(rows.map((r) => r.dayOfWeek));
+}
+
+async function assertDayOpen(householdId: string, weekStartDate: Date, dayOfWeek: number) {
+  if ((await doneDays(householdId, weekStartDate)).has(dayOfWeek)) throw new Error("This day is done");
+}
+
+// Marks a day as done (or opens it again).
+export async function setDayDone(weekStartIso: string, dayOfWeek: number, done: boolean) {
+  const householdId = await requireHouseholdId();
+  assertCell(dayOfWeek, 0);
+  const weekStartDate = weekStartOf(weekStartIso);
+  const id = { householdId_weekStartDate_dayOfWeek: { householdId, weekStartDate, dayOfWeek } };
+  if (done) {
+    await prisma.doneDay.upsert({ where: id, create: { householdId, weekStartDate, dayOfWeek }, update: {} });
+  } else {
+    await prisma.doneDay.deleteMany({ where: { householdId, weekStartDate, dayOfWeek } });
+  }
+  revalidatePath("/planner");
+  revalidatePath("/shopping-list");
+}
+
 function loadWeek(householdId: string, weekStartDate: Date): Promise<PlannedEntry[]> {
   return prisma.mealPlan.findMany({
     where: { householdId, weekStartDate },
@@ -68,18 +93,20 @@ function withPositions(rows: PlanRow[]) {
 }
 
 // Replaces everything planned in the week with the given rows (only recipes the user still owns).
+// Days marked as done keep what they have.
 async function replaceWeek(householdId: string, weekStartDate: Date, rows: PlanRow[]) {
-  const owned = new Set(
-    (await prisma.recipe.findMany({ where: { householdId }, select: { id: true } })).map((r) => r.id)
-  );
+  const [owned, done] = await Promise.all([
+    prisma.recipe.findMany({ where: { householdId }, select: { id: true } }).then((r) => new Set(r.map((x) => x.id))),
+    doneDays(householdId, weekStartDate),
+  ]);
   // Copy only the plan fields: rows may be existing entries, whose ids must not be reused.
   const data = withPositions(
     rows
-      .filter((row) => owned.has(row.recipeId))
+      .filter((row) => owned.has(row.recipeId) && !done.has(row.dayOfWeek))
       .map(({ dayOfWeek, slot, recipeId, isLeftover }) => ({ dayOfWeek, slot, recipeId, isLeftover }))
   ).map((row) => ({ ...row, householdId, weekStartDate }));
   await prisma.$transaction([
-    prisma.mealPlan.deleteMany({ where: { householdId, weekStartDate } }),
+    prisma.mealPlan.deleteMany({ where: { householdId, weekStartDate, dayOfWeek: { notIn: [...done] } } }),
     prisma.mealPlan.createMany({ data }),
   ]);
   revalidatePath("/planner");
@@ -98,6 +125,7 @@ export async function addRecipeToDay(
 
   const recipe = await prisma.recipe.findUnique({ where: { id: recipeId } });
   if (!recipe || recipe.householdId !== householdId) throw new Error("Recipe not found");
+  await assertDayOpen(householdId, weekStartDate, dayOfWeek);
 
   const entry = await prisma.mealPlan.create({
     data: {
@@ -118,6 +146,8 @@ export async function addRecipeToDay(
 export async function moveMealPlanEntry(id: string, dayOfWeek: number, slot: number): Promise<PlannedEntry> {
   const entry = await requireOwnEntry(id);
   assertCell(dayOfWeek, slot);
+  await assertDayOpen(entry.householdId, entry.weekStartDate, entry.dayOfWeek);
+  await assertDayOpen(entry.householdId, entry.weekStartDate, dayOfWeek);
 
   const moved = await prisma.mealPlan.update({
     where: { id },
@@ -134,13 +164,15 @@ export async function moveMealPlanEntry(id: string, dayOfWeek: number, slot: num
 }
 
 export async function removeMealPlanEntry(id: string) {
-  await requireOwnEntry(id);
+  const entry = await requireOwnEntry(id);
+  await assertDayOpen(entry.householdId, entry.weekStartDate, entry.dayOfWeek);
   await prisma.mealPlan.delete({ where: { id } });
   revalidatePath("/planner");
 }
 
 export async function setLeftover(id: string, isLeftover: boolean): Promise<PlannedEntry> {
-  await requireOwnEntry(id);
+  const current = await requireOwnEntry(id);
+  await assertDayOpen(current.householdId, current.weekStartDate, current.dayOfWeek);
   const entry = await prisma.mealPlan.update({ where: { id }, data: { isLeftover }, select: entrySelect });
   revalidatePath("/planner");
   revalidatePath("/shopping-list");
@@ -152,6 +184,7 @@ export async function addLeftoversNextDay(id: string): Promise<PlannedEntry> {
   const entry = await requireOwnEntry(id);
   if (entry.dayOfWeek >= 6) throw new Error("No next day in this week");
   const dayOfWeek = entry.dayOfWeek + 1;
+  await assertDayOpen(entry.householdId, entry.weekStartDate, dayOfWeek);
 
   const leftover = await prisma.mealPlan.create({
     data: {
@@ -178,6 +211,8 @@ async function fillRandom(
   rawOptions: unknown
 ): Promise<RandomResult> {
   const options = parseRandomOptions(rawOptions);
+  const done = await doneDays(householdId, weekStartDate);
+  days = days.filter((d) => !done.has(d));
   const [recipes, week, lastWeek, breakfastCategory] = await Promise.all([
     prisma.recipe.findMany({
       where: { householdId },
@@ -295,10 +330,14 @@ export async function planWeekWithAi(weekStartIso: string, wish: string, rawOpti
   ]);
   if (recipes.length === 0) return { entries: week, unfilled: 0 };
 
-  const replaced = options.keepExisting ? [] : week.filter((e) => options.slots.includes(e.slot));
+  const done = await doneDays(householdId, weekStartDate);
+  const replaced = options.keepExisting
+    ? []
+    : week.filter((e) => options.slots.includes(e.slot) && !done.has(e.dayOfWeek));
   const kept = week.filter((e) => !replaced.includes(e));
   const occupied = new Set(kept.map((e) => `${e.dayOfWeek}-${e.slot}`));
   const cells = [0, 1, 2, 3, 4, 5, 6]
+    .filter((dayOfWeek) => !done.has(dayOfWeek))
     .flatMap((dayOfWeek) => options.slots.map((slot) => ({ dayOfWeek, slot })))
     .filter((cell) => !occupied.has(`${cell.dayOfWeek}-${cell.slot}`));
   if (cells.length === 0) return { entries: week, unfilled: 0 };

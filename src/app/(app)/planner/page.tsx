@@ -30,7 +30,7 @@ export default async function PlannerPage({
   const prevWeek = weekStartParam(addDays(weekStart, -7));
   const nextWeek = weekStartParam(addDays(weekStart, 7));
 
-  const [recipes, mealPlans, templates, categories] = await Promise.all([
+  const [recipes, mealPlans, templates, categories, doneDays] = await Promise.all([
     prisma.recipe.findMany({
       where: { householdId },
       orderBy: { title: "asc" },
@@ -47,6 +47,7 @@ export default async function PlannerPage({
       select: { id: true, name: true, entries: true },
     }),
     getCategories(householdId),
+    prisma.doneDay.findMany({ where: { householdId, weekStartDate: weekStart }, select: { dayOfWeek: true } }),
   ]);
 
   // Cost of every recipe that can be planned, so moving meals around updates the totals at once.
@@ -109,6 +110,7 @@ export default async function PlannerPage({
             mealCount: Array.isArray(tpl.entries) ? tpl.entries.length : 0,
           }))}
           initialEntries={mealPlans}
+          initialDoneDays={doneDays.map((d) => d.dayOfWeek)}
         />
       )}
     </div>

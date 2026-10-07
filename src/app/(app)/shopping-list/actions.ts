@@ -30,15 +30,17 @@ async function pantryKeys(householdId: string) {
 }
 
 // Rebuilds the shopping list for a week from that week's planned recipes, leaving out pantry
-// items and grouping by store section. Keeps the checked state of items that are still on it.
+// items and days marked as done, and grouping by store section. Keeps the checked state of items
+// that are still on it.
 export async function generateShoppingList(weekStartIso: string) {
   const householdId = await requireHouseholdId();
   const weekStartDate = getWeekStart(new Date(weekStartIso));
 
   // Leftovers come from a meal cooked earlier, so they need no extra ingredients.
+  const done = (await prisma.doneDay.findMany({ where: { householdId, weekStartDate } })).map((d) => d.dayOfWeek);
   const [mealPlans, pantry, existing] = await Promise.all([
     prisma.mealPlan.findMany({
-      where: { householdId, weekStartDate, isLeftover: false },
+      where: { householdId, weekStartDate, isLeftover: false, dayOfWeek: { notIn: done } },
       include: { recipe: { include: { ingredients: true } } },
     }),
     pantryKeys(householdId),

@@ -69,6 +69,7 @@ Code: `src/lib/household.ts`, `profile/household/actions.ts`, `HouseholdCard.tsx
 - **4.6 Week tools.** Copy last week, clear the week (both ask for confirmation).
 - **4.7 Week templates.** Save a week as a named template, apply it to any week, or delete it.
 - **4.8 Costs.** Shows ≈ € per day and ≈ € for the week. Leftovers are excluded. A note appears when some ingredients have no price.
+- **4.9 Done days.** A day that has started (today, earlier days, or any day of a past week) can be marked done with the ✓ button. A done day is greyed out and locked: no dropping, moving, removing or leftovers, and random fill, AI plan, copy last week, templates and clear week all leave it as it is. Its meals are left out when the shopping list is generated. The ✓ button reopens it. Stored in `DoneDay`.
 
 Code: `planner/actions.ts`, `PlannerMenus.tsx`, `src/lib/week.ts`.
 
