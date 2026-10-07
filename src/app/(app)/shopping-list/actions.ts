@@ -11,6 +11,7 @@ import { scheduleMatching } from "@/lib/prices/matchQueue";
 import { categoryProducts, matchCategories, matchIngredients } from "@/lib/prices/matcher";
 import type { PricedProduct } from "@/lib/prices/pricing";
 import { resolveIngredientName } from "@/lib/ingredients/aliases";
+import { normalizeUnit } from "@/lib/ingredients/normalize";
 
 async function requireHouseholdId() {
   return (await requireMember()).householdId;
@@ -79,6 +80,21 @@ export async function addShoppingListItem(weekStartIso: string, name: string, qu
   const weekStartDate = getWeekStart(new Date(weekStartIso));
   if (!name.trim()) return;
   const cleanName = await resolveIngredientName(householdId, name);
+  const cleanUnit = normalizeUnit(unit);
+
+  // Already on the list with the same unit ("Лук" when "лук" is there): add to that line instead.
+  const unchecked = await prisma.shoppingListItem.findMany({ where: { householdId, weekStartDate, checked: false } });
+  const existing = unchecked.find(
+    (i) => itemKey(i.name) === itemKey(cleanName) && normalizeUnit(i.unit) === cleanUnit
+  );
+  if (existing) {
+    await prisma.shoppingListItem.update({
+      where: { id: existing.id },
+      data: { quantity: existing.quantity + (quantity || 1) },
+    });
+    revalidatePath("/shopping-list");
+    return;
+  }
 
   const sections = await classifyIngredients(householdId, [cleanName]);
   await prisma.shoppingListItem.create({
@@ -87,7 +103,7 @@ export async function addShoppingListItem(weekStartIso: string, name: string, qu
       weekStartDate,
       name: cleanName,
       quantity: quantity || 1,
-      unit: unit.trim(),
+      unit: cleanUnit,
       section: sections.get(itemKey(cleanName)) ?? "other",
     },
   });

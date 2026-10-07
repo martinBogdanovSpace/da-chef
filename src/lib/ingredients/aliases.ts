@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { completeJson, isLlmConfigured } from "@/lib/llm";
 import { itemKey } from "@/lib/storeSections";
 import { scheduleMatching } from "@/lib/prices/matchQueue";
-import { splitIngredient, type CleanIngredient, type IngredientLine } from "./normalize";
+import { lowerFirst, splitIngredient, type CleanIngredient, type IngredientLine } from "./normalize";
 
 const MAX_KNOWN_NAMES = 400;
 const MAX_NAMES_PER_CALL = 60;
@@ -41,7 +41,7 @@ async function aliasMap(householdId: string, keys: string[]): Promise<Map<string
 export async function applyAliases(householdId: string, lines: IngredientLine[]): Promise<CleanIngredient[]> {
   const clean = lines.map(splitIngredient);
   const aliases = await aliasMap(householdId, [...new Set(clean.map((i) => itemKey(i.name)))]);
-  return clean.map((i) => ({ ...i, name: aliases.get(itemKey(i.name)) ?? i.name }));
+  return clean.map((i) => ({ ...i, name: lowerFirst(aliases.get(itemKey(i.name)) ?? i.name) }));
 }
 
 // One name (a shopping list item or pantry entry), cleaned and swapped for its main name.
@@ -86,7 +86,7 @@ async function askCanonical(known: string[], fresh: string[]): Promise<Map<strin
     for (const [raw, value] of Object.entries(reply ?? {})) {
       if (!value || typeof value !== "object") continue;
       const v = value as Record<string, unknown>;
-      const name = typeof v.name === "string" ? v.name.trim() : "";
+      const name = typeof v.name === "string" ? lowerFirst(v.name.trim()) : "";
       const note = typeof v.note === "string" ? v.note.trim() : "";
       if (name) result.set(itemKey(raw), { name, note });
     }
@@ -258,9 +258,13 @@ export async function findDuplicateNames(householdId: string): Promise<Duplicate
     where: { recipe: { householdId } },
     select: { name: true, quantity: true, unit: true, note: true },
   });
-  // Spelling as written in recipes, by key.
-  const written = new Map<string, string>();
-  for (const i of ingredients) if (!written.has(itemKey(i.name))) written.set(itemKey(i.name), i.name.trim());
+  // Every spelling written in recipes, by key: "Лук" and "лук" are both listed, so merging unifies them.
+  const written = new Map<string, Set<string>>();
+  for (const i of ingredients) {
+    const spellings = written.get(itemKey(i.name)) ?? new Set<string>();
+    spellings.add(i.name.trim());
+    written.set(itemKey(i.name), spellings);
+  }
   if (written.size === 0) return [];
 
   // The rules first: "глава лук, нарязан" is about "лук" before the AI sees it.
@@ -286,7 +290,7 @@ export async function findDuplicateNames(householdId: string): Promise<Duplicate
     )) as { groups?: unknown };
     if (Array.isArray(reply?.groups)) {
       aiGroups = reply.groups.flatMap((g) => {
-        const name = typeof g?.name === "string" ? g.name.trim() : "";
+        const name = typeof g?.name === "string" ? lowerFirst(g.name.trim()) : "";
         const members = Array.isArray(g?.members) ? g.members.filter((m: unknown) => typeof m === "string") : [];
         return name && members.length > 0 ? [{ name, members }] : [];
       });
@@ -295,10 +299,10 @@ export async function findDuplicateNames(householdId: string): Promise<Duplicate
   const targetOfClean = new Map<string, string>();
   for (const g of aiGroups) for (const m of g.members) targetOfClean.set(itemKey(m), g.name);
 
-  for (const [key, writtenName] of written) {
+  for (const [key, spellings] of written) {
     const clean = cleanByKey.get(key)!;
     const target = targetOfClean.get(itemKey(clean)) ?? clean;
-    add(target, writtenName);
+    for (const spelling of spellings) add(target, spelling);
   }
 
   return [...groups.entries()]

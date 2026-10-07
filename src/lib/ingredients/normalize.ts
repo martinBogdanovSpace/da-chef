@@ -58,6 +58,14 @@ const tidy = (text: string) =>
     .replace(/^[\s,;:.\-–—]+|[\s,;:\-–—]+$/g, "")
     .trim();
 
+// "Лук" -> "лук", "Пилешко филе" -> "пилешко филе": ingredient names are written in lowercase, so
+// "Лук" and "лук" read the same everywhere. A first word with capitals inside ("КФМ", "McCain")
+// is left alone.
+export function lowerFirst(name: string): string {
+  const first = name.split(" ")[0];
+  return /^\p{Lu}\p{Ll}*$/u.test(first) ? name.charAt(0).toLocaleLowerCase() + name.slice(1) : name;
+}
+
 function joinNotes(...notes: (string | null | undefined)[]): string | null {
   const parts = notes.map((n) => tidy(n ?? "")).filter(Boolean);
   return parts.length > 0 ? parts.join(", ") : null;
@@ -108,7 +116,7 @@ export function splitIngredient(line: IngredientLine): CleanIngredient {
   // Never leave the name empty: keep what was typed if the rules ate all of it.
   if (!name) return { name: tidy(line.name), quantity: line.quantity, unit: normalizeUnit(line.unit), note: joinNotes(line.note) };
 
-  return { name, quantity: line.quantity, unit, note: joinNotes(...notes, line.note) };
+  return { name: lowerFirst(name), quantity: line.quantity, unit, note: joinNotes(...notes, line.note) };
 }
 
 // How an ingredient line reads: "лук (нарязан)".
