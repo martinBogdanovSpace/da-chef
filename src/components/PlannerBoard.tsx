@@ -21,7 +21,9 @@ import {
   CircleCheck,
   Dices,
   GripVertical,
+  Plus,
   Repeat,
+  Replace,
   Shuffle,
   Trash2,
   Undo2,
@@ -35,16 +37,18 @@ import {
   randomizeDay,
   randomizeWeek,
   removeMealPlanEntry,
+  replaceMealPlanEntry,
   setDayDone,
   setLeftover,
   type PlannedEntry,
   type RandomResult,
 } from "@/app/(app)/planner/actions";
 import { useT } from "@/lib/i18n/client";
-import { SLOTS, DEFAULT_RANDOM_OPTIONS, parseRandomOptions, type RandomOptions } from "@/lib/mealRandom";
+import { BREAKFAST, SLOTS, DEFAULT_RANDOM_OPTIONS, parseRandomOptions, type RandomOptions } from "@/lib/mealRandom";
 import { getWeekStart, weekStartParam } from "@/lib/week";
 import { Sheet } from "@/components/Sheet";
 import { RandomMenuSheet, WeekMenuSheet, type TemplateSummary } from "@/components/PlannerMenus";
+import { RecipePicker, type PlannerRecipe } from "@/components/RecipePicker";
 import type { CategoryOption } from "@/lib/categories";
 import { formatEuro, type RecipeCost } from "@/lib/prices/pricing";
 
@@ -87,8 +91,20 @@ function saveRandomOptions(options: RandomOptions) {
   }
 }
 
-type Recipe = { id: string; title: string };
+type Recipe = PlannerRecipe;
 type Cell = { dayOfWeek: number; slot: number };
+// The meal the recipe picker is choosing for; with replaceId it swaps that planned meal's recipe.
+type PickerTarget = Cell & { replaceId?: string };
+
+// The slider only holds a few quick picks; any recipe can be added from the picker.
+const QUICK_PICKS = 12;
+
+// Favourites first, then the most recently cooked: likely what the household plans most.
+function quickPicks(recipes: Recipe[]): Recipe[] {
+  return [...recipes]
+    .sort((a, b) => Number(b.favorite) - Number(a.favorite) || (b.lastCookedAt ?? 0) - (a.lastCookedAt ?? 0))
+    .slice(0, QUICK_PICKS);
+}
 type DragData = { recipe: Recipe } | { entry: PlannedEntry; title: string };
 
 type Props = {
@@ -139,6 +155,7 @@ export function PlannerBoard({
   const [dragTitle, setDragTitle] = useState<string | null>(null);
   const [openEntryId, setOpenEntryId] = useState<string | null>(null);
   const [menu, setMenu] = useState<"random" | "week" | null>(null);
+  const [picker, setPicker] = useState<PickerTarget | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [storedOptions, setOptions] = useState(loadRandomOptions);
   // A remembered category filter may point at a category that has since been deleted.
@@ -166,6 +183,9 @@ export function PlannerBoard({
   const titleById = useMemo(() => new Map(recipes.map((r) => [r.id, r.title])), [recipes]);
   const titleOf = (recipeId: string) => titleById.get(recipeId) ?? t.planner.recipeFallback;
   const openEntry = entries.find((e) => e.id === openEntryId) ?? null;
+  const picks = useMemo(() => quickPicks(recipes), [recipes]);
+  const plannedIds = useMemo(() => new Set(entries.map((e) => e.recipeId)), [entries]);
+  const breakfastCategoryId = categories.find((c) => c.isBreakfast)?.id ?? null;
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -209,14 +229,7 @@ export function PlannerBoard({
     if (doneDays.has(dayOfWeek)) return;
 
     if ("recipe" in data) {
-      const tempId = `temp-${Date.now()}`;
-      const recipeId = data.recipe.id;
-      const previous = entries;
-      setEntries([...entries, { id: tempId, dayOfWeek, slot, recipeId, isLeftover: false }]);
-      run(async () => {
-        const saved = await addRecipeToDay(weekStartIso, dayOfWeek, slot, recipeId);
-        setEntries((current) => current.map((e) => (e.id === tempId ? saved : e)));
-      }, previous);
+      addEntry(dayOfWeek, slot, data.recipe.id);
       return;
     }
 
@@ -228,6 +241,31 @@ export function PlannerBoard({
     run(async () => {
       const moved = await moveMealPlanEntry(entry.id, dayOfWeek, slot);
       setEntries((current) => current.map((e) => (e.id === moved.id ? moved : e)));
+    }, previous);
+  }
+
+  function addEntry(dayOfWeek: number, slot: number, recipeId: string) {
+    const tempId = `temp-${Date.now()}`;
+    const previous = entries;
+    setEntries([...entries, { id: tempId, dayOfWeek, slot, recipeId, isLeftover: false }]);
+    run(async () => {
+      const saved = await addRecipeToDay(weekStartIso, dayOfWeek, slot, recipeId);
+      setEntries((current) => current.map((e) => (e.id === tempId ? saved : e)));
+    }, previous);
+  }
+
+  function handlePick(recipeId: string) {
+    if (!picker) return;
+    const { dayOfWeek, slot, replaceId } = picker;
+    setPicker(null);
+    if (!replaceId) {
+      addEntry(dayOfWeek, slot, recipeId);
+      return;
+    }
+    const previous = entries;
+    setEntries(entries.map((e) => (e.id === replaceId ? { ...e, recipeId, isLeftover: false } : e)));
+    run(async () => {
+      await replaceMealPlanEntry(replaceId, recipeId);
     }, previous);
   }
 
@@ -332,7 +370,7 @@ export function PlannerBoard({
           </div>
         </div>
         <div className="mt-2 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-          {recipes.map((recipe) => (
+          {picks.map((recipe) => (
             <DraggableRecipeChip key={recipe.id} recipe={recipe} />
           ))}
         </div>
@@ -373,6 +411,7 @@ export function PlannerBoard({
             onOpen={setOpenEntryId}
             onRemove={handleRemove}
             onRandomize={() => handleRandomizeDay(day.dayOfWeek)}
+            onAdd={(slot) => setPicker({ dayOfWeek: day.dayOfWeek, slot })}
           />
         ))}
       </div>
@@ -407,6 +446,17 @@ export function PlannerBoard({
                     {t.planner.leftoversNextDay}
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPicker({ dayOfWeek: openEntry.dayOfWeek, slot: openEntry.slot, replaceId: openEntry.id });
+                    setOpenEntryId(null);
+                  }}
+                  className={sheetActionClass}
+                >
+                  <Replace className="h-5 w-5 text-forest" />
+                  {t.planner.replaceRecipe}
+                </button>
                 <button type="button" onClick={() => handleToggleLeftover(openEntry)} className={sheetActionClass}>
                   {openEntry.isLeftover ? (
                     <Undo2 className="h-5 w-5 text-forest" />
@@ -430,6 +480,20 @@ export function PlannerBoard({
             {doneDays.has(openEntry.dayOfWeek) ? t.planner.doneHint : t.planner.leftoverHint}
           </p>
         </Sheet>
+      )}
+
+      {picker && (
+        <RecipePicker
+          title={picker.replaceId ? t.planner.replaceRecipe : t.planner.pickRecipe}
+          subtitle={`${days[picker.dayOfWeek].name} · ${t.planner.slots[picker.slot]}`}
+          recipes={recipes}
+          categories={categories}
+          costs={costs}
+          plannedIds={plannedIds}
+          initialCategoryId={picker.slot === BREAKFAST ? breakfastCategoryId : null}
+          onPick={handlePick}
+          onClose={() => setPicker(null)}
+        />
       )}
 
       {menu === "random" && (
@@ -512,6 +576,7 @@ type DayCardProps = {
   onRemove: (id: string) => void;
   onRandomize: () => void;
   onToggleDone: () => void;
+  onAdd: (slot: number) => void;
 };
 
 function WeekCost({ entries, costs }: { entries: PlannedEntry[]; costs: Record<string, RecipeCost | null> }) {
@@ -547,6 +612,7 @@ function DayCard({
   onRemove,
   onRandomize,
   onToggleDone,
+  onAdd,
 }: DayCardProps) {
   const t = useT();
   const day = mealsCost(entries, costs);
@@ -623,6 +689,7 @@ function DayCard({
             locked={done}
             onOpen={onOpen}
             onRemove={onRemove}
+            onAdd={() => onAdd(slot)}
           />
         ))}
       </div>
@@ -639,9 +706,10 @@ type SlotRowProps = {
   locked: boolean; // the day is done: nothing can be dropped, moved or removed
   onOpen: (id: string) => void;
   onRemove: (id: string) => void;
+  onAdd: () => void;
 };
 
-function SlotRow({ dayOfWeek, slot, entries, titleOf, dragging, locked, onOpen, onRemove }: SlotRowProps) {
+function SlotRow({ dayOfWeek, slot, entries, titleOf, dragging, locked, onOpen, onRemove, onAdd }: SlotRowProps) {
   const t = useT();
   const { setNodeRef, isOver } = useDroppable({
     id: `cell-${dayOfWeek}-${slot}`,
@@ -660,15 +728,27 @@ function SlotRow({ dayOfWeek, slot, entries, titleOf, dragging, locked, onOpen, 
         {t.planner.slots[slot]}
       </p>
       {entries.length === 0 ? (
-        <div
-          className={`flex min-h-8 flex-1 items-center rounded-lg text-sm ${
-            dragging && !locked ? "justify-center border border-dashed border-line-strong text-subtle" : "text-faint"
-          }`}
-        >
-          {dragging && !locked ? t.planner.dropHere : "—"}
-        </div>
+        dragging || locked ? (
+          <div
+            className={`flex min-h-8 flex-1 items-center rounded-lg text-sm ${
+              dragging && !locked ? "justify-center border border-dashed border-line-strong text-subtle" : "text-faint"
+            }`}
+          >
+            {dragging && !locked ? t.planner.dropHere : "—"}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onAdd}
+            aria-label={t.planner.addMealTo(t.planner.slots[slot])}
+            className="flex min-h-8 flex-1 items-center gap-1 rounded-lg px-1 text-sm font-medium text-faint hover:bg-cream-200 hover:text-forest"
+          >
+            <Plus className="h-4 w-4" />
+            {t.planner.addMeal}
+          </button>
+        )
       ) : (
-        <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+        <ul className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           {entries.map((entry) => (
             <PlannedChip
               key={entry.id}
@@ -679,6 +759,19 @@ function SlotRow({ dayOfWeek, slot, entries, titleOf, dragging, locked, onOpen, 
               onRemove={() => onRemove(entry.id)}
             />
           ))}
+          {!locked && (
+            <li>
+              <button
+                type="button"
+                onClick={onAdd}
+                aria-label={t.planner.addMealTo(t.planner.slots[slot])}
+                title={t.planner.addMealTo(t.planner.slots[slot])}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-faint ring-1 ring-line hover:bg-cream-200 hover:text-forest"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>

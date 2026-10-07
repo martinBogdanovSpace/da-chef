@@ -163,6 +163,22 @@ export async function moveMealPlanEntry(id: string, dayOfWeek: number, slot: num
   return moved;
 }
 
+// Swaps the recipe of a planned meal, keeping its day, slot and place.
+export async function replaceMealPlanEntry(id: string, recipeId: string): Promise<PlannedEntry> {
+  const entry = await requireOwnEntry(id);
+  await assertDayOpen(entry.householdId, entry.weekStartDate, entry.dayOfWeek);
+  const recipe = await prisma.recipe.findUnique({ where: { id: recipeId } });
+  if (!recipe || recipe.householdId !== entry.householdId) throw new Error("Recipe not found");
+
+  const replaced = await prisma.mealPlan.update({
+    where: { id },
+    data: { recipeId, isLeftover: false },
+    select: entrySelect,
+  });
+  revalidatePath("/planner");
+  return replaced;
+}
+
 export async function removeMealPlanEntry(id: string) {
   const entry = await requireOwnEntry(id);
   await assertDayOpen(entry.householdId, entry.weekStartDate, entry.dayOfWeek);

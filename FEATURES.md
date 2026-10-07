@@ -55,7 +55,7 @@ Code: `src/lib/household.ts`, `profile/household/actions.ts`, `HouseholdCard.tsx
 ## 4. Weekly planner
 
 - **4.1 Week view.** Monday to Sunday, with three slots per day (Breakfast, Lunch, Dinner). A slot can hold several recipes. "Today" is highlighted, and you can go to the previous or next week.
-- **4.2 Plan by drag and drop.** Drag a recipe onto a meal, or move entries between days and slots. You can also remove an entry or open its recipe. See `PlannerBoard.tsx`.
+- **4.2 Plan by tapping or dragging.** Tap + on a meal (or "Replace" in a planned meal's sheet) to open the recipe picker (`RecipePicker.tsx`). It has search by name or ingredient, category chips, and filters for favourites and under 30 min. Favourites come first, then recipes not cooked for longest, and recipes already in the week are dimmed and listed last. Breakfast slots open on the breakfast category. The slider holds 12 quick picks (favourites, then recently cooked) to drag onto a meal, and planned meals can be dragged between days and slots. Tapping a planned meal opens it, from where it can be removed. See `PlannerBoard.tsx`.
 - **4.3 Leftovers.**
   - Mark an entry as leftovers, or use "Leftovers for the next day" to copy it into the next day as leftovers.
   - Leftovers are left out of the shopping list and of the cost totals.

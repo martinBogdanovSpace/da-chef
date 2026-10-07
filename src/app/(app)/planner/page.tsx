@@ -34,7 +34,16 @@ export default async function PlannerPage({
     prisma.recipe.findMany({
       where: { householdId },
       orderBy: { title: "asc" },
-      select: { id: true, title: true },
+      select: {
+        id: true,
+        title: true,
+        favorite: true,
+        prepTime: true,
+        cookTime: true,
+        lastCookedAt: true,
+        categories: { select: { id: true } },
+        ingredients: { select: { name: true } },
+      },
     }),
     prisma.mealPlan.findMany({
       where: { householdId, weekStartDate: weekStart },
@@ -101,7 +110,15 @@ export default async function PlannerPage({
           key={weekStartIso}
           weekStartIso={weekStartIso}
           days={days}
-          recipes={recipes}
+          recipes={recipes.map((r) => ({
+            id: r.id,
+            title: r.title,
+            favorite: r.favorite,
+            totalTime: (r.prepTime ?? 0) + (r.cookTime ?? 0),
+            categoryIds: r.categories.map((c) => c.id),
+            ingredientNames: r.ingredients.map((i) => i.name),
+            lastCookedAt: r.lastCookedAt?.getTime() ?? null,
+          }))}
           costs={costs}
           categories={categories}
           templates={templates.map((tpl) => ({
