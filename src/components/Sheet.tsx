@@ -9,10 +9,13 @@ type Props = {
   subtitle?: string;
   onClose: () => void;
   children: React.ReactNode;
+  // Always full height instead of fitting the content, so a list that filters down doesn't
+  // make the sheet jump in size.
+  fixedHeight?: boolean;
 };
 
 // Bottom sheet on phones, centred dialog on wider screens. Closes on backdrop tap or Escape.
-export function Sheet({ title, subtitle, onClose, children }: Props) {
+export function Sheet({ title, subtitle, onClose, children, fixedHeight = false }: Props) {
   const t = useT();
 
   useEffect(() => {
@@ -33,7 +36,9 @@ export function Sheet({ title, subtitle, onClose, children }: Props) {
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-3xl bg-surface shadow-2xl sm:rounded-3xl"
+        className={`flex w-full max-w-lg flex-col rounded-t-3xl bg-surface shadow-2xl sm:rounded-3xl ${
+          fixedHeight ? "h-[85dvh]" : "max-h-[85dvh]"
+        }`}
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
@@ -49,7 +54,7 @@ export function Sheet({ title, subtitle, onClose, children }: Props) {
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="overflow-y-auto px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{children}</div>
+        <div className="flex-1 overflow-y-auto px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{children}</div>
       </div>
     </div>
   );
