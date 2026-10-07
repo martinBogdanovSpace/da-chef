@@ -6,6 +6,8 @@ import { getCategories } from "@/lib/categories";
 import { getOptionalMember } from "@/lib/session";
 import { isRateLimited } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
+import { ingredientLabel } from "@/lib/ingredients/normalize";
+import { householdIngredientNames } from "@/lib/ingredients/aliases";
 
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 2000;
@@ -17,8 +19,9 @@ type Body = {
   context?: { type?: unknown; draft?: unknown; recipeId?: unknown };
 };
 
-function quantityLine(i: { quantity: number; unit: string; name: string }) {
-  return i.quantity > 0 ? `- ${i.quantity} ${i.unit} ${i.name}`.replace(/\s+/g, " ") : `- ${i.name}`;
+function quantityLine(i: { quantity: number; unit: string; name: string; note: string | null }) {
+  const name = ingredientLabel(i.name, i.note);
+  return i.quantity > 0 ? `- ${i.quantity} ${i.unit} ${name}`.replace(/\s+/g, " ") : `- ${name}`;
 }
 
 // One saved recipe, written out like the form's draft.
@@ -112,8 +115,11 @@ export async function POST(req: Request) {
     context = { type: "draft", text: draft };
   }
 
-  const categories = await getCategories(member.householdId);
-  const system = buildSystemPrompt(t.meta.languageName, categories.map((c) => c.name), context);
+  const [categories, ingredientNames] = await Promise.all([
+    getCategories(member.householdId),
+    householdIngredientNames(member.householdId),
+  ]);
+  const system = buildSystemPrompt(t.meta.languageName, categories.map((c) => c.name), ingredientNames, context);
 
   try {
     const stream = await streamChat([{ role: "system", content: system }, ...history]);

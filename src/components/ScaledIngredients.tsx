@@ -8,7 +8,7 @@ import { formatEuro, type RecipeCost } from "@/lib/prices/pricing";
 
 type Props = {
   servings: number;
-  ingredients: { id: string; name: string; quantity: number; unit: string }[];
+  ingredients: { id: string; name: string; quantity: number; unit: string; note?: string | null }[];
   // Estimated cost of the recipe's own servings; scales with the servings shown.
   cost?: RecipeCost | null;
 };
@@ -69,7 +69,10 @@ export function ScaledIngredients({ servings: baseServings, ingredients, cost }:
       <ul className="mt-3 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
         {ingredients.map((ingredient) => (
           <li key={ingredient.id} className="flex items-baseline justify-between gap-4 px-4 py-3 text-[15px]">
-            <span className="text-ink">{ingredient.name}</span>
+            <span className="text-ink">
+              {ingredient.name}
+              {ingredient.note && <span className="text-muted">, {ingredient.note}</span>}
+            </span>
             {ingredient.quantity > 0 && (
               <span className="shrink-0 font-medium tabular-nums text-terracotta-dark">
                 {formatQuantity(ingredient.quantity * factor, t.meta.intlLocale, !scaled)} {ingredient.unit}

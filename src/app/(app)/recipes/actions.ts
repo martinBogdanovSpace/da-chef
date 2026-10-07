@@ -10,6 +10,8 @@ import { ownCategoryIds } from "@/lib/categories";
 import { completeJson, isLlmConfigured } from "@/lib/llm";
 import { isRateLimited } from "@/lib/rateLimit";
 import { parseNutrition, type Nutrition } from "@/lib/nutrition";
+import { ingredientLabel } from "@/lib/ingredients/normalize";
+import { applyAliases, scheduleCanonicalize } from "@/lib/ingredients/aliases";
 
 export type RecipeFormValues = {
   title: string;
@@ -18,7 +20,7 @@ export type RecipeFormValues = {
   prepTime: number | null;
   cookTime: number | null;
   categoryIds: string[];
-  ingredients: { name: string; quantity: number; unit: string }[];
+  ingredients: { name: string; quantity: number; unit: string; note?: string | null }[];
   steps: { instruction: string }[];
 };
 
@@ -39,9 +41,14 @@ function revalidateRecipe(id: string) {
   revalidatePath(`/recipes/${id}`);
 }
 
-// Recipe fields for create/update; categories are limited to the household's own.
+// Recipe fields for create/update; categories are limited to the household's own, and ingredient
+// lines are cleaned up and use the household's main names.
 async function contentData(householdId: string, values: RecipeFormValues, mode: "create" | "update") {
-  const categories = (await ownCategoryIds(householdId, values.categoryIds)).map((id) => ({ id }));
+  const [categoryIds, ingredients] = await Promise.all([
+    ownCategoryIds(householdId, values.categoryIds),
+    applyAliases(householdId, values.ingredients),
+  ]);
+  const categories = categoryIds.map((id) => ({ id }));
   return {
     title: values.title,
     description: values.description || null,
@@ -50,10 +57,11 @@ async function contentData(householdId: string, values: RecipeFormValues, mode: 
     cookTime: values.cookTime,
     categories: mode === "create" ? { connect: categories } : { set: categories },
     ingredients: {
-      create: values.ingredients.map((i) => ({
+      create: ingredients.map((i) => ({
         name: i.name,
         quantity: i.quantity,
         unit: i.unit,
+        note: i.note,
       })),
     },
     steps: {
@@ -66,13 +74,21 @@ async function contentData(householdId: string, values: RecipeFormValues, mode: 
 }
 
 async function createFor(member: Member, values: RecipeFormValues) {
-  return prisma.recipe.create({
+  const recipe = await prisma.recipe.create({
     data: {
       householdId: member.householdId,
       userId: member.id,
       ...(await contentData(member.householdId, values, "create")),
     },
+    include: { ingredients: { select: { name: true } } },
   });
+  checkNewNames(member.householdId, recipe.ingredients);
+  return recipe;
+}
+
+// Names the household hasn't used before are checked against its other names after the response.
+function checkNewNames(householdId: string, ingredients: { name: string }[]) {
+  scheduleCanonicalize(householdId, ingredients.map((i) => i.name));
 }
 
 export async function createRecipe(values: RecipeFormValues) {
@@ -88,11 +104,12 @@ export async function updateRecipe(id: string, values: RecipeFormValues) {
   // The nutrition estimate no longer matches once the ingredients change.
   const data = { ...(await contentData(member.householdId, values, "update")), nutrition: Prisma.DbNull };
 
-  await prisma.$transaction([
+  const [, , recipe] = await prisma.$transaction([
     prisma.ingredient.deleteMany({ where: { recipeId: id } }),
     prisma.step.deleteMany({ where: { recipeId: id } }),
-    prisma.recipe.update({ where: { id }, data }),
+    prisma.recipe.update({ where: { id }, data, include: { ingredients: { select: { name: true } } } }),
   ]);
+  checkNewNames(member.householdId, recipe.ingredients);
 
   revalidateRecipe(id);
   redirect(`/recipes/${id}`);
@@ -203,7 +220,10 @@ export async function estimateNutrition(id: string): Promise<{ nutrition: Nutrit
 
   const ingredients = await prisma.ingredient.findMany({ where: { recipeId: id } });
   const list = ingredients
-    .map((i) => (i.quantity > 0 ? `- ${i.quantity} ${i.unit} ${i.name}` : `- ${i.name} (to taste)`))
+    .map((i) => {
+      const name = ingredientLabel(i.name, i.note);
+      return i.quantity > 0 ? `- ${i.quantity} ${i.unit} ${name}` : `- ${name} (to taste)`;
+    })
     .join("\n");
 
   try {

@@ -1,3 +1,5 @@
+import { normalizeUnit } from "@/lib/ingredients/normalize";
+
 export type RawIngredient = { name: string; quantity: number; unit: string };
 export type AggregatedIngredient = { name: string; quantity: number; unit: string };
 
@@ -49,7 +51,7 @@ export function aggregateIngredients(ingredients: RawIngredient[]): AggregatedIn
 
   for (const ingredient of ingredients) {
     const name = ingredient.name.trim();
-    const unit = ingredient.unit.trim();
+    const unit = normalizeUnit(ingredient.unit);
     const convertible = CONVERTIBLE[normalize(unit)];
     const key = `${normalize(name)}|${convertible ? convertible.family : normalize(unit)}`;
     const quantity = convertible ? ingredient.quantity * convertible.factor : ingredient.quantity;

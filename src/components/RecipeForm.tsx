@@ -21,6 +21,7 @@ import { CategoryPicker } from "@/components/CategoryPicker";
 import { useT } from "@/lib/i18n/client";
 import type { RecipeFormValues } from "@/app/(app)/recipes/actions";
 import type { CategoryOption } from "@/lib/categories";
+import { ingredientLabel } from "@/lib/ingredients/normalize";
 
 type Props = {
   initialValues?: RecipeFormValues;
@@ -152,7 +153,10 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel, categories, s
     "Ingredients:",
     ...ingredients
       .filter((i) => i.name.trim())
-      .map((i) => (i.quantity > 0 ? `- ${i.quantity} ${i.unit} ${i.name}` : `- ${i.name}`)),
+      .map((i) => {
+        const name = ingredientLabel(i.name, i.note);
+        return i.quantity > 0 ? `- ${i.quantity} ${i.unit} ${name}` : `- ${name}`;
+      }),
     "Steps:",
     ...steps.filter((s) => s.instruction.trim()).map((s, n) => `${n + 1}. ${s.instruction}`),
   ]
@@ -254,7 +258,8 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel, categories, s
         </div>
         <div className="mt-2 space-y-2">
           {ingredients.map((ingredient, index) => (
-            <div key={index} className="flex gap-2">
+            <div key={index}>
+            <div className="flex gap-2">
               <input
                 value={ingredient.quantity || ""}
                 onChange={(e) => {
@@ -299,8 +304,24 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel, categories, s
                 <X className="h-4 w-4" />
               </button>
             </div>
+            {/* Preparation lives apart from the name ("лук" + "нарязан"); shown once a line has one. */}
+            {ingredient.note != null && (
+              <input
+                value={ingredient.note}
+                onChange={(e) => {
+                  const next = [...ingredients];
+                  next[index] = { ...next[index], note: e.target.value };
+                  setIngredients(next);
+                }}
+                aria-label={t.form.note}
+                placeholder={t.form.notePlaceholder}
+                className={`mt-1 ml-40 block w-[calc(100%-12rem)] px-3 py-1.5 text-sm ${fieldBase}`}
+              />
+            )}
+            </div>
           ))}
         </div>
+        <p className="mt-1.5 text-xs text-subtle">{t.form.ingredientHint}</p>
         <datalist id={`${formId}-ingredients`}>
           {suggestions?.ingredients.map((name) => <option key={name} value={name} />)}
         </datalist>

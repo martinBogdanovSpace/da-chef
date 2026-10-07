@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
+import { householdIngredientNames } from "@/lib/ingredients/aliases";
+import { normalizeUnit } from "@/lib/ingredients/normalize";
 
 const MAX_INGREDIENTS = 300;
 
@@ -24,18 +26,18 @@ function rankDistinct(values: string[]): string[] {
     .map((entry) => entry.value);
 }
 
-// Autocomplete data for the recipe form, built from the household's recipes.
+// Autocomplete data for the recipe form: the household's main ingredient names and its units.
 export async function getRecipeSuggestions(householdId: string, t: Dictionary) {
-  const ingredients = await prisma.ingredient.findMany({
-    where: { recipe: { householdId } },
-    select: { name: true, unit: true },
-  });
+  const [names, ingredients] = await Promise.all([
+    householdIngredientNames(householdId, MAX_INGREDIENTS),
+    prisma.ingredient.findMany({ where: { recipe: { householdId } }, select: { unit: true } }),
+  ]);
 
-  const units = rankDistinct(ingredients.map((i) => i.unit));
+  const units = rankDistinct(ingredients.map((i) => normalizeUnit(i.unit)));
   const unitKeys = new Set(units.map((u) => u.toLocaleLowerCase()));
 
   return {
-    ingredients: rankDistinct(ingredients.map((i) => i.name)).slice(0, MAX_INGREDIENTS),
+    ingredients: names,
     units: [...units, ...t.form.commonUnits.filter((u) => !unitKeys.has(u.toLocaleLowerCase()))],
   };
 }

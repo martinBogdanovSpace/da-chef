@@ -10,6 +10,7 @@ import { isStoreSection, itemKey } from "@/lib/storeSections";
 import { scheduleMatching } from "@/lib/prices/matchQueue";
 import { categoryProducts, matchCategories, matchIngredients } from "@/lib/prices/matcher";
 import type { PricedProduct } from "@/lib/prices/pricing";
+import { resolveIngredientName } from "@/lib/ingredients/aliases";
 
 async function requireHouseholdId() {
   return (await requireMember()).householdId;
@@ -76,8 +77,8 @@ export async function generateShoppingList(weekStartIso: string) {
 export async function addShoppingListItem(weekStartIso: string, name: string, quantity: number, unit: string) {
   const householdId = await requireHouseholdId();
   const weekStartDate = getWeekStart(new Date(weekStartIso));
-  const cleanName = name.trim();
-  if (!cleanName) return;
+  if (!name.trim()) return;
+  const cleanName = await resolveIngredientName(householdId, name);
 
   const sections = await classifyIngredients(householdId, [cleanName]);
   await prisma.shoppingListItem.create({
@@ -125,7 +126,7 @@ export async function clearShoppingList(weekStartIso: string) {
 
 export async function addPantryItem(name: string) {
   const householdId = await requireHouseholdId();
-  const key = itemKey(name);
+  const key = name.trim() ? itemKey(await resolveIngredientName(householdId, name)) : "";
   if (!key) return;
   await prisma.pantryItem.upsert({
     where: { householdId_name: { householdId, name: key } },

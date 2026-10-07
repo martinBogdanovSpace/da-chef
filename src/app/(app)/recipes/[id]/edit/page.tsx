@@ -38,6 +38,7 @@ export default async function EditRecipePage({
       name: i.name,
       quantity: i.quantity,
       unit: i.unit,
+      note: i.note,
     })),
     steps: recipe.steps.map((s) => ({ instruction: s.instruction })),
   };

@@ -1,4 +1,5 @@
 import type { RecipeFormValues } from "@/app/(app)/recipes/actions";
+import { splitIngredient } from "@/lib/ingredients/normalize";
 
 const OPEN = "<recipe>";
 const CLOSE = "</recipe>";
@@ -38,13 +39,14 @@ function minutes(value: unknown): number | null {
 
 function toIngredient(value: unknown): RecipeFormValues["ingredients"] {
   if (typeof value === "string") {
-    return value.trim() ? [{ name: value.trim(), quantity: 0, unit: "" }] : [];
+    return value.trim() ? [splitIngredient({ name: value, quantity: 0, unit: "" })] : [];
   }
   if (!value || typeof value !== "object") return [];
   const v = value as Record<string, unknown>;
   const name = str(v.name);
   if (!name) return [];
-  return [{ name, quantity: Math.max(0, num(v.quantity) ?? 0), unit: str(v.unit) }];
+  // The model sometimes still writes "лук, нарязан" into the name; split it the same way a save would.
+  return [splitIngredient({ name, quantity: Math.max(0, num(v.quantity) ?? 0), unit: str(v.unit), note: str(v.note) })];
 }
 
 function toStep(value: unknown): RecipeFormValues["steps"] {

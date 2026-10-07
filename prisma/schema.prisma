@@ -24,6 +24,7 @@ model Household {
   pantryItems        PantryItem[]
   ingredientSections IngredientSection[]
   ingredientMatches  IngredientMatch[]
+  ingredientAliases  IngredientAlias[]
 }
 
 model User {
@@ -78,6 +79,7 @@ model Ingredient {
   name     String
   quantity Float
   unit     String
+  note     String? // preparation or detail ("нарязан", "на вкус"); the name alone is what gets bought
 
   recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
 
@@ -177,6 +179,20 @@ model IngredientSection {
   household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@id([householdId, name])
+}
+
+// Ingredient names as the household has written them (itemKey), mapped to the name its recipes use,
+// so "кромид лук" and "глава лук" both become "лук". A row whose alias is its own name marks a name
+// already checked against the others.
+model IngredientAlias {
+  householdId String
+  alias       String // lowercase, trimmed (itemKey)
+  name        String // the name to use instead, as written in recipes
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@id([householdId, alias])
 }
 
 // One row per rate-limited request (chat, AI actions); counted over the last minute.

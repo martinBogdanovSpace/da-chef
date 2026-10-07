@@ -116,7 +116,7 @@ export default async function PublicRecipePage({ params }: { params: Promise<{ i
 
         <ScaledIngredients
           servings={recipe.servings}
-          ingredients={recipe.ingredients.map(({ id, name, quantity, unit }) => ({ id, name, quantity, unit }))}
+          ingredients={recipe.ingredients.map(({ id, name, quantity, unit, note }) => ({ id, name, quantity, unit, note }))}
         />
 
         <h2 className="mt-8 font-serif text-xl font-semibold text-ink">{t.recipes.steps}</h2>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Tags } from "lucide-react";
+import { Carrot, ChevronRight, Tags } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { HouseholdCard } from "@/components/HouseholdCard";
@@ -30,6 +30,14 @@ export default async function ProfilePage() {
       >
         <Tags className="h-5 w-5 text-forest" />
         <span className="flex-1 text-base font-medium text-ink">{t.categories.title}</span>
+        <ChevronRight className="h-5 w-5 text-subtle" />
+      </Link>
+      <Link
+        href="/profile/ingredients"
+        className="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-4 shadow-sm hover:bg-cream"
+      >
+        <Carrot className="h-5 w-5 text-forest" />
+        <span className="flex-1 text-base font-medium text-ink">{t.ingredients.title}</span>
         <ChevronRight className="h-5 w-5 text-subtle" />
       </Link>
       <HouseholdCard members={household.members} currentUserId={user.id} inviteCode={household.inviteCode} />

@@ -134,7 +134,7 @@ export default async function RecipeDetailPage({
 
       <ScaledIngredients
         servings={recipe.servings}
-        ingredients={recipe.ingredients.map(({ id, name, quantity, unit }) => ({ id, name, quantity, unit }))}
+        ingredients={recipe.ingredients.map(({ id, name, quantity, unit, note }) => ({ id, name, quantity, unit, note }))}
         cost={costs.get(recipe.id)}
       />
 

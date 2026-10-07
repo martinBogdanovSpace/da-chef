@@ -10,8 +10,8 @@ import { createHousehold, newInviteCode, normalizeInviteCode } from "@/lib/house
 export type JoinError = "notFound" | "alreadyMember";
 
 // Moves the user, and everything worth keeping from their old household, into another household:
-// recipes, templates, pantry and remembered store sections. Categories with the same name are
-// merged. The old planner and shopping list are dropped, since the weeks would clash.
+// recipes, templates, pantry, remembered store sections and ingredient names. Categories with the
+// same name are merged. The old planner and shopping list are dropped, since the weeks would clash.
 async function moveWithRecipes(userId: string, fromId: string, intoId: string) {
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { householdId: intoId } });
@@ -59,6 +59,16 @@ async function moveWithRecipes(userId: string, fromId: string, intoId: string) {
       data: fromSections
         .filter((s) => !intoSections.has(s.name))
         .map((s) => ({ householdId: intoId, name: s.name, section: s.section })),
+    });
+
+    const intoAliases = new Set(
+      (await tx.ingredientAlias.findMany({ where: { householdId: intoId }, select: { alias: true } })).map((a) => a.alias)
+    );
+    const fromAliases = await tx.ingredientAlias.findMany({ where: { householdId: fromId } });
+    await tx.ingredientAlias.createMany({
+      data: fromAliases
+        .filter((a) => !intoAliases.has(a.alias))
+        .map((a) => ({ householdId: intoId, alias: a.alias, name: a.name })),
     });
 
     // Cascades to the old planner, shopping list, pantry and sections.
