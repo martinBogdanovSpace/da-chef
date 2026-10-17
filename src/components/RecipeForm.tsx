@@ -36,7 +36,7 @@ const emptyIngredient = { name: "", quantity: 1, unit: "" };
 
 // Shared look only; each field sets its own width and padding so the classes never conflict.
 const fieldBase =
-  "rounded-xl border border-line-strong bg-surface text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15";
+  "rounded-xl border border-line-strong bg-surface text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15";
 const inputClass = `w-full px-4 py-3 ${fieldBase}`;
 
 let stepIdCounter = 0;
@@ -250,7 +250,7 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel, categories, s
           <button
             type="button"
             onClick={() => setIngredients([...ingredients, { ...emptyIngredient }])}
-            className="flex items-center gap-1 text-sm font-semibold text-terracotta hover:text-terracotta-dark"
+            className="flex items-center gap-1 text-sm font-semibold text-chef hover:text-chef-dark"
           >
             <Plus className="h-4 w-4" />
             {t.common.add}
@@ -336,7 +336,7 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel, categories, s
           <button
             type="button"
             onClick={() => setSteps([...steps, { id: nextStepId(), instruction: "" }])}
-            className="flex items-center gap-1 text-sm font-semibold text-terracotta hover:text-terracotta-dark"
+            className="flex items-center gap-1 text-sm font-semibold text-chef hover:text-chef-dark"
           >
             <Plus className="h-4 w-4" />
             {t.common.add}
@@ -378,7 +378,7 @@ export function RecipeForm({ initialValues, onSubmit, submitLabel, categories, s
         <button
           type="submit"
           disabled={saving}
-          className="flex-1 rounded-xl bg-forest py-3 text-base font-semibold text-white shadow-sm hover:bg-forest-dark disabled:opacity-60"
+          className="flex-1 rounded-xl bg-ember py-3 text-base font-semibold text-cream shadow-sm hover:bg-ember-dark disabled:opacity-60"
         >
           {saving ? t.form.saving : submitLabel}
         </button>

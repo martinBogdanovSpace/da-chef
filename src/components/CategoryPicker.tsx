@@ -58,7 +58,7 @@ export function CategoryPicker({ categories, value, onChange, onCreated }: Props
               aria-pressed={selected}
               className={`flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-medium transition ${
                 selected
-                  ? "border-forest bg-forest text-cream"
+                  ? "border-ember bg-ember text-cream"
                   : "border-line-strong bg-surface text-ink-soft hover:bg-cream-200"
               }`}
             >
@@ -90,20 +90,20 @@ export function CategoryPicker({ categories, value, onChange, onCreated }: Props
             enterKeyHint="done"
             placeholder={t.categories.namePlaceholder}
             aria-label={t.categories.newCategory}
-            className="w-44 rounded-full border border-forest bg-surface px-3 py-1.5 text-base text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-forest/15 sm:text-sm"
+            className="w-44 rounded-full border border-ember bg-surface px-3 py-1.5 text-base text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-ember/15 sm:text-sm"
           />
         ) : (
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="flex items-center gap-1 rounded-full border border-dashed border-line-strong px-3 py-1.5 text-sm font-medium text-muted hover:border-forest hover:text-forest"
+            className="flex items-center gap-1 rounded-full border border-dashed border-line-strong px-3 py-1.5 text-sm font-medium text-muted hover:border-ember hover:text-ember"
           >
             <Plus className="h-3.5 w-3.5" />
             {t.categories.newCategory}
           </button>
         )}
       </div>
-      {error && <p className="mt-1.5 text-xs font-medium text-terracotta-dark">{error}</p>}
+      {error && <p className="mt-1.5 text-xs font-medium text-chef-dark">{error}</p>}
     </div>
   );
 }

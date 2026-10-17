@@ -125,7 +125,7 @@ export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel
         <div className="mt-5 space-y-5 pb-4">
           {groups.map((group) => (
             <section key={group.section}>
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-forest">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-ember">
                 {sectionName(group.section)}
               </h2>
               <ul className="mt-2 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
@@ -183,7 +183,7 @@ export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel
                   }}
                   className={`rounded-xl border px-3 py-2 text-left text-sm font-medium ${
                     active
-                      ? "border-forest bg-forest text-cream"
+                      ? "border-ember bg-ember text-cream"
                       : "border-line bg-surface text-ink-soft hover:bg-cream"
                   }`}
                 >
@@ -198,7 +198,7 @@ export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel
               onClick={() => remove(openItem.id, moveItemToPantry)}
               className="flex w-full items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left hover:bg-cream"
             >
-              <Archive className="mt-0.5 h-5 w-5 shrink-0 text-forest" />
+              <Archive className="mt-0.5 h-5 w-5 shrink-0 text-ember" />
               <span>
                 <span className="block text-[15px] font-medium text-ink-soft">{t.shopping.moveToPantry}</span>
                 <span className="block text-xs text-subtle">{t.shopping.moveToPantryHint}</span>
@@ -207,7 +207,7 @@ export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel
             <button
               type="button"
               onClick={() => remove(openItem.id, deleteShoppingListItem)}
-              className="flex w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left text-[15px] font-medium text-terracotta-dark hover:bg-cream"
+              className="flex w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left text-[15px] font-medium text-chef-dark hover:bg-cream"
             >
               <Trash2 className="h-5 w-5" />
               {t.shopping.removeItem}
@@ -237,7 +237,7 @@ function ItemRow({ item, price, quantityLabel, onToggle, onOpen }: ItemRowProps)
         checked={item.checked}
         onChange={onToggle}
         aria-label={item.name}
-        className="h-5 w-5 shrink-0 cursor-pointer rounded accent-forest"
+        className="h-5 w-5 shrink-0 cursor-pointer rounded accent-ember"
       />
       <button
         type="button"
@@ -252,7 +252,7 @@ function ItemRow({ item, price, quantityLabel, onToggle, onOpen }: ItemRowProps)
         </span>
         {quantityLabel && (
           <span
-            className={`shrink-0 text-sm font-medium tabular-nums ${item.checked ? "" : "text-terracotta-dark"}`}
+            className={`shrink-0 text-sm font-medium tabular-nums ${item.checked ? "" : "text-chef-dark"}`}
           >
             {quantityLabel}
           </span>
@@ -276,7 +276,7 @@ function PantrySheet({ pantry, onClose }: { pantry: { id: string; name: string }
           {pantry.map((item) => (
             <li
               key={item.id}
-              className="flex items-center gap-0.5 rounded-full bg-forest-50 py-1.5 pl-3 pr-1.5 text-sm font-medium text-forest"
+              className="flex items-center gap-0.5 rounded-full bg-ember-50 py-1.5 pl-3 pr-1.5 text-sm font-medium text-ember"
             >
               {item.name}
               <button
@@ -284,7 +284,7 @@ function PantrySheet({ pantry, onClose }: { pantry: { id: string; name: string }
                 disabled={isPending}
                 onClick={() => startTransition(() => removePantryItem(item.id))}
                 aria-label={t.shopping.removeFromPantry(item.name)}
-                className="rounded-full p-0.5 hover:bg-forest-100"
+                className="rounded-full p-0.5 hover:bg-ember-100"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -308,13 +308,13 @@ function PantrySheet({ pantry, onClose }: { pantry: { id: string; name: string }
           onChange={(e) => setName(e.target.value)}
           placeholder={t.shopping.pantryPlaceholder}
           aria-label={t.shopping.pantry}
-          className="min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15"
+          className="min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15"
         />
         <button
           type="submit"
           disabled={isPending || !name.trim()}
           aria-label={t.common.add}
-          className="flex items-center justify-center rounded-xl bg-forest px-3.5 text-cream hover:bg-forest-dark disabled:opacity-50"
+          className="flex items-center justify-center rounded-xl bg-ember px-3.5 text-cream hover:bg-ember-dark disabled:opacity-50"
         >
           <Plus className="h-5 w-5" />
         </button>

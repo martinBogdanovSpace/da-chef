@@ -44,13 +44,13 @@ export default async function PublicRecipePage({ params }: { params: Promise<{ i
     <main className="min-h-screen bg-cream">
       <div className="mx-auto max-w-lg px-4 pb-12 pt-6">
         <Link href={member ? "/explore" : "/login"} className="flex w-fit items-center gap-2 text-ink">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-forest text-cream">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-ember text-cream">
             <ChefHat className="h-4 w-4" />
           </span>
           <span className="font-serif text-lg font-semibold">da chef</span>
         </Link>
 
-        <header className="relative mt-4 overflow-hidden rounded-3xl bg-forest px-6 pb-6 pt-7 text-cream">
+        <header className="relative mt-4 overflow-hidden rounded-3xl bg-ember px-6 pb-6 pt-7 text-cream">
           <span
             aria-hidden
             className="pointer-events-none absolute -right-6 -top-10 select-none font-serif text-[9rem] font-semibold leading-none text-cream/[0.07]"
@@ -98,7 +98,7 @@ export default async function PublicRecipePage({ params }: { params: Promise<{ i
           {own ? (
             <Link
               href={`/recipes/${recipe.id}`}
-              className="block w-full rounded-xl border border-forest py-3 text-center text-base font-semibold text-forest hover:bg-forest-50"
+              className="block w-full rounded-xl border border-ember py-3 text-center text-base font-semibold text-ember hover:bg-ember-50"
             >
               {t.sharing.openMine}
             </Link>
@@ -107,13 +107,14 @@ export default async function PublicRecipePage({ params }: { params: Promise<{ i
           ) : (
             <Link
               href={`/login?next=${encodeURIComponent(`/r/${recipe.id}`)}`}
-              className="block w-full rounded-xl bg-forest py-3 text-center text-base font-semibold text-cream hover:bg-forest-dark"
+              className="block w-full rounded-xl bg-ember py-3 text-center text-base font-semibold text-cream hover:bg-ember-dark"
             >
               {t.sharing.loginToSave}
             </Link>
           )}
         </div>
 
+        <h2 className="mt-8 font-serif text-[28px] font-medium">{t.recipes.ingredients}</h2>
         <ScaledIngredients
           servings={recipe.servings}
           ingredients={recipe.ingredients.map(({ id, name, quantity, unit, note }) => ({ id, name, quantity, unit, note }))}
@@ -123,7 +124,7 @@ export default async function PublicRecipePage({ params }: { params: Promise<{ i
         <ol className="mt-3 space-y-5">
           {recipe.steps.map((step, index) => (
             <li key={step.id} className="flex gap-4">
-              <span className="w-7 shrink-0 text-right font-serif text-2xl font-semibold leading-none text-terracotta">
+              <span className="w-7 shrink-0 text-right font-serif text-2xl font-semibold leading-none text-chef">
                 {index + 1}
               </span>
               <p className="pt-0.5 text-[15px] leading-relaxed text-ink-soft">{step.instruction}</p>

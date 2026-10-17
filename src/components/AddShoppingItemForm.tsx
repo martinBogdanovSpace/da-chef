@@ -6,7 +6,7 @@ import { addShoppingListItem } from "@/app/(app)/shopping-list/actions";
 import { useT } from "@/lib/i18n/client";
 
 const inputClass =
-  "rounded-xl border border-line-strong bg-surface py-2 text-sm text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15";
+  "rounded-xl border border-line-strong bg-surface py-2 text-sm text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15";
 
 export function AddShoppingItemForm({ weekStartIso }: { weekStartIso: string }) {
   const t = useT();
@@ -53,7 +53,7 @@ export function AddShoppingItemForm({ weekStartIso }: { weekStartIso: string }) 
         type="submit"
         disabled={isPending}
         aria-label={t.shopping.addItem}
-        className="flex items-center justify-center rounded-xl bg-forest px-3 text-white shadow-sm hover:bg-forest-dark disabled:opacity-60"
+        className="flex items-center justify-center rounded-xl bg-ember px-3 text-cream shadow-sm hover:bg-ember-dark disabled:opacity-60"
       >
         <Plus className="h-5 w-5" />
       </button>

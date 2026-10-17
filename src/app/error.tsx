@@ -16,7 +16,7 @@ export default function Error({ error, retry }: { error: Error & { digest?: stri
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-cream px-6 py-12 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-terracotta text-white">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-chef text-cream">
         <ChefHat className="h-6 w-6" />
       </span>
       <h1 className="mt-4 font-serif text-3xl font-semibold tracking-tight text-ink">{t.errors.errorTitle}</h1>
@@ -26,7 +26,7 @@ export default function Error({ error, retry }: { error: Error & { digest?: stri
       <div className="mt-8 flex gap-3">
         <button
           onClick={() => retry()}
-          className="rounded-xl bg-forest px-6 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-forest-dark"
+          className="rounded-xl bg-ember px-6 py-3 text-base font-semibold text-cream shadow-sm transition hover:bg-ember-dark"
         >
           {t.errors.retry}
         </button>

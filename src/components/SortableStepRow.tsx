@@ -23,7 +23,7 @@ export function SortableStepRow({ id, index, value, onChange, onRemove }: Props)
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex gap-2 rounded-xl ${isDragging ? "z-10 bg-terracotta-50 ring-2 ring-terracotta-200" : ""}`}
+      className={`flex gap-2 rounded-xl ${isDragging ? "z-10 bg-chef-50 ring-2 ring-chef-200" : ""}`}
     >
       <button
         type="button"
@@ -39,7 +39,7 @@ export function SortableStepRow({ id, index, value, onChange, onRemove }: Props)
         value={value}
         onChange={(e) => onChange(e.target.value)}
         rows={2}
-        className="flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15"
+        className="flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15"
         placeholder={t.form.stepPlaceholder}
       />
       <button

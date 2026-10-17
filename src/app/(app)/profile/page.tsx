@@ -28,7 +28,7 @@ export default async function ProfilePage() {
         href="/profile/categories"
         className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-4 shadow-sm hover:bg-cream"
       >
-        <Tags className="h-5 w-5 text-forest" />
+        <Tags className="h-5 w-5 text-ember" />
         <span className="flex-1 text-base font-medium text-ink">{t.categories.title}</span>
         <ChevronRight className="h-5 w-5 text-subtle" />
       </Link>
@@ -36,7 +36,7 @@ export default async function ProfilePage() {
         href="/profile/ingredients"
         className="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-4 shadow-sm hover:bg-cream"
       >
-        <Carrot className="h-5 w-5 text-forest" />
+        <Carrot className="h-5 w-5 text-ember" />
         <span className="flex-1 text-base font-medium text-ink">{t.ingredients.title}</span>
         <ChevronRight className="h-5 w-5 text-subtle" />
       </Link>

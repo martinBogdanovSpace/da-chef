@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireMember } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getWeekStart } from "@/lib/week";
@@ -75,6 +76,12 @@ export async function generateShoppingList(weekStartIso: string) {
   // Find store prices for new names after the response is sent; the list refreshes to show them.
   scheduleMatching(householdId, aggregated.map((i) => i.name), { now: true });
   revalidatePath("/shopping-list");
+}
+
+// The planner's button: rebuild the week's list, then open it.
+export async function generateAndOpenShoppingList(weekStartIso: string) {
+  await generateShoppingList(weekStartIso);
+  redirect(`/shopping-list?week=${weekStartIso}`);
 }
 
 export async function addShoppingListItem(weekStartIso: string, name: string, quantity: number, unit: string) {

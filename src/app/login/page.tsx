@@ -10,7 +10,7 @@ import { nextPath, withNext } from "@/lib/nextPath";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 const inputClass =
-  "mt-1 w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15";
+  "mt-1 w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15";
 
 export default function LoginPage() {
   const t = useT();
@@ -47,7 +47,7 @@ export default function LoginPage() {
       </div>
       <div className="w-full max-w-sm">
         <div className="flex justify-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest text-white">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ember text-cream">
             <ChefHat className="h-6 w-6" />
           </span>
         </div>
@@ -87,7 +87,7 @@ export default function LoginPage() {
             />
             <Link
               href="/forgot-password"
-              className="mt-2 inline-block text-sm font-medium text-terracotta hover:text-terracotta-dark">
+              className="mt-2 inline-block text-sm font-medium text-chef hover:text-chef-dark">
               {t.reset.forgotLink}
             </Link>
           </div>
@@ -97,7 +97,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-forest py-3 text-base font-semibold text-white shadow-sm transition hover:bg-forest-dark disabled:opacity-60"
+            className="w-full rounded-xl bg-ember py-3 text-base font-semibold text-cream shadow-sm transition hover:bg-ember-dark disabled:opacity-60"
           >
             {loading ? t.auth.loggingIn : t.auth.logIn}
           </button>
@@ -111,7 +111,7 @@ export default function LoginPage() {
               e.preventDefault();
               router.push(withNext("/signup"));
             }}
-            className="font-semibold text-terracotta hover:text-terracotta-dark">
+            className="font-semibold text-chef hover:text-chef-dark">
             {t.auth.signUp}
           </Link>
         </p>

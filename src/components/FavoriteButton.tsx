@@ -22,9 +22,9 @@ export function FavoriteButton({ id, favorite }: { id: string; favorite: boolean
       aria-pressed={optimistic}
       aria-label={optimistic ? t.recipes.removeFavorite : t.recipes.addFavorite}
       title={optimistic ? t.recipes.removeFavorite : t.recipes.addFavorite}
-      className="flex items-center justify-center rounded-full bg-cream/12 p-2.5 text-cream transition hover:bg-cream/20 active:scale-90"
+      className={`flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-cream-200 active:scale-90 ${optimistic ? "text-chef" : "text-ink"}`}
     >
-      <Heart className={`h-5 w-5 ${optimistic ? "fill-terracotta-300 text-terracotta-300" : ""}`} />
+      <Heart className={`h-[22px] w-[22px] ${optimistic ? "fill-current" : ""}`} strokeWidth={1.75} />
     </button>
   );
 }

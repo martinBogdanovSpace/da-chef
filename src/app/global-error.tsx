@@ -36,7 +36,7 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
         {error.digest && <p className="mt-2 font-mono text-xs text-faint">{error.digest}</p>}
         <button
           onClick={() => retry()}
-          className="mt-8 rounded-xl bg-forest px-6 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-forest-dark"
+          className="mt-8 rounded-xl bg-ember px-6 py-3 text-base font-semibold text-cream shadow-sm transition hover:bg-ember-dark"
         >
           {t.errors.retry}
         </button>

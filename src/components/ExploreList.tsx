@@ -46,7 +46,7 @@ export function ExploreList({ recipes }: { recipes: ExploreRecipe[] }) {
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t.sharing.exploreSearch}
           aria-label={t.sharing.exploreSearch}
-          className="w-full rounded-full border border-line-strong bg-surface py-2.5 pl-10 pr-10 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15 [&::-webkit-search-cancel-button]:hidden"
+          className="w-full rounded-full border border-line-strong bg-surface py-2.5 pl-10 pr-10 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15 [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
           <button
@@ -73,7 +73,7 @@ export function ExploreList({ recipes }: { recipes: ExploreRecipe[] }) {
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="min-w-0 truncate font-serif text-lg font-semibold text-ink">{recipe.title}</p>
                   {recipe.own ? (
-                    <span className="shrink-0 rounded-full bg-forest-50 px-2 py-0.5 text-[11px] font-semibold text-forest">
+                    <span className="shrink-0 rounded-full bg-ember-50 px-2 py-0.5 text-[11px] font-semibold text-ember">
                       {t.sharing.yours}
                     </span>
                   ) : (

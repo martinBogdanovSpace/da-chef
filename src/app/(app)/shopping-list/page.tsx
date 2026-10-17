@@ -117,7 +117,7 @@ export default async function ShoppingListPage({
         <form action={generateShoppingList.bind(null, weekStartIso)} className="flex-1">
           <PendingButton
             pendingLabel={t.shopping.generating}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-forest py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-forest-dark"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-ember py-2.5 text-sm font-semibold text-cream shadow-sm hover:bg-ember-dark"
           >
             <RefreshCw className="h-4 w-4" />
             {t.shopping.generate}

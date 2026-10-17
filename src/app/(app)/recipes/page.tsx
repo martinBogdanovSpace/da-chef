@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, Compass, Plus } from "lucide-react";
+import { Compass, Plus } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getDictionary } from "@/lib/i18n/server";
@@ -8,6 +8,7 @@ import { recipeCosts } from "@/lib/prices/recipeCost";
 import { scheduleMatching } from "@/lib/prices/matchQueue";
 import { RecipeList, type RecipeListItem } from "@/components/RecipeList";
 import { RecipeChat } from "@/components/RecipeChat";
+import { Logo, LogoMark } from "@/components/Logo";
 
 export default async function RecipesPage({
   searchParams,
@@ -52,35 +53,74 @@ export default async function RecipesPage({
     lastCookedAt: recipe.lastCookedAt?.getTime() ?? null,
     costPerServing: costs.get(recipe.id)?.perServing ?? null,
   }));
+  const favoriteCount = items.filter((r) => r.favorite).length;
 
   return (
-    <div className="mx-auto max-w-lg px-4 pt-8">
-      <div className="flex items-center justify-between">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">{t.recipes.title}</h1>
+    <div className="mx-auto max-w-lg px-5 pt-5 md:max-w-5xl md:px-10 md:pt-10">
+      <header className="flex items-center justify-between md:hidden">
+        <Logo />
+        <div className="flex items-center">
+          <Link
+            href="/explore"
+            aria-label={t.sharing.explore}
+            className="flex h-11 w-11 items-center justify-center rounded-full text-ink-soft hover:bg-cream-200"
+          >
+            <Compass className="h-5 w-5" strokeWidth={1.75} />
+          </Link>
+          <Link
+            href="/recipes/new"
+            className="-mr-1 flex h-11 items-center gap-1.5 px-1 text-[15px] font-semibold text-ember hover:text-ember-dark"
+          >
+            <Plus className="h-[18px] w-[18px]" strokeWidth={2.25} />
+            {t.recipes.newRecipe}
+          </Link>
+        </div>
+      </header>
+
+      <div className="mt-7 flex items-end justify-between gap-4 md:mt-0">
+        <div>
+          <h1 className="font-serif text-[42px] font-medium leading-none tracking-tight">{t.recipes.title}</h1>
+          {items.length > 0 && (
+            <p className="mt-2.5 text-[15px] text-subtle">{t.recipes.summary(items.length, favoriteCount)}</p>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           <Link
             href="/explore"
-            className="flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 py-2 text-sm font-semibold text-ink-soft hover:bg-cream-200"
+            className="hidden h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-soft hover:bg-cream-200 md:flex"
           >
             <Compass className="h-4 w-4" />
             {t.sharing.explore}
           </Link>
           <Link
             href="/recipes/new"
-            className="flex items-center gap-1.5 rounded-full bg-forest px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-forest-dark"
+            className="hidden h-11 items-center gap-1.5 rounded-[14px] bg-ember px-4 text-sm font-semibold text-cream hover:bg-ember-dark md:flex"
           >
-            <Plus className="h-4 w-4" />
-            {t.recipes.new}
+            <Plus className="h-4 w-4" strokeWidth={2.25} />
+            {t.recipes.newRecipe}
           </Link>
         </div>
       </div>
 
       {items.length === 0 ? (
-        <div className="mt-16 flex flex-col items-center text-center">
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-forest-50 text-forest">
-            <BookOpen className="h-7 w-7" />
+        <div className="flex flex-col items-center py-16 text-center">
+          <span className="flex h-[150px] w-[150px] items-center justify-center rounded-full bg-ember-50 shadow-[inset_0_0_0_12px_#fffbf5,inset_0_0_0_13px_#e3d5c6]">
+            <LogoMark size={70} />
           </span>
-          <p className="mt-4 max-w-xs text-sm text-muted">{t.recipes.empty}</p>
+          <h2 className="mt-6 font-serif text-[26px] font-medium">{t.recipes.emptyTitle}</h2>
+          <p className="mt-2.5 max-w-xs text-[15px] leading-relaxed text-subtle">{t.recipes.empty}</p>
+          <Link
+            href="/recipes/new"
+            className="mt-6 flex h-[54px] w-full max-w-xs items-center justify-center rounded-[14px] bg-ember text-base font-semibold text-cream hover:bg-ember-dark"
+          >
+            {t.recipes.newRecipe}
+          </Link>
+          <Link
+            href="/explore"
+            className="mt-2.5 flex h-[50px] w-full max-w-xs items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-medium hover:bg-cream-200"
+          >
+            {t.recipes.browseShared}
+          </Link>
         </div>
       ) : (
         // Keyed by the category so following a category link from a recipe resets the filters to it.

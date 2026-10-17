@@ -33,14 +33,14 @@ type Props = {
 
 function chipClass(active: boolean) {
   return `shrink-0 rounded-full border px-3 py-1 text-sm font-semibold transition ${
-    active ? "border-forest bg-forest text-cream" : "border-line-strong bg-surface text-ink-soft hover:bg-cream-200"
+    active ? "border-ember bg-ember text-cream" : "border-line-strong bg-surface text-ink-soft hover:bg-cream-200"
   }`;
 }
 
 function toggleClass(active: boolean) {
   return `flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
     active
-      ? "border-terracotta bg-terracotta-50 text-terracotta-dark"
+      ? "border-chef bg-chef-50 text-chef-dark"
       : "border-line bg-surface text-muted hover:bg-cream-200"
   }`;
 }
@@ -101,7 +101,7 @@ export function RecipePicker({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t.recipes.searchPlaceholder}
           aria-label={t.recipes.searchPlaceholder}
-          className="w-full rounded-xl border border-line-strong bg-surface py-2.5 pl-9 pr-9 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15"
+          className="w-full rounded-xl border border-line-strong bg-surface py-2.5 pl-9 pr-9 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15"
         />
         {query && (
           <button
@@ -155,7 +155,7 @@ export function RecipePicker({
                 setFavoritesOnly(false);
                 setQuickOnly(false);
               }}
-              className="mt-2 text-sm font-semibold text-forest hover:underline"
+              className="mt-2 text-sm font-semibold text-ember hover:underline"
             >
               {t.recipes.clearFilters}
             </button>
@@ -182,7 +182,7 @@ export function RecipePicker({
                     <span className="block truncate text-[15px] font-medium text-ink">{recipe.title}</span>
                     {meta.length > 0 && <span className="block text-xs text-subtle">{meta.join(" · ")}</span>}
                   </span>
-                  {recipe.favorite && <Heart className="h-4 w-4 shrink-0 fill-terracotta text-terracotta" />}
+                  {recipe.favorite && <Heart className="h-4 w-4 shrink-0 fill-chef text-chef" />}
                 </button>
               </li>
             );

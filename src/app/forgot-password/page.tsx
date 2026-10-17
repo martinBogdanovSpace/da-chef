@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n/client";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 const inputClass =
-  "mt-1 w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15";
+  "mt-1 w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15";
 
 export default function ForgotPasswordPage() {
   const t = useT();
@@ -43,7 +43,7 @@ export default function ForgotPasswordPage() {
       </div>
       <div className="w-full max-w-sm">
         <div className="flex justify-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest text-white">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ember text-cream">
             <ChefHat className="h-6 w-6" />
           </span>
         </div>
@@ -52,7 +52,7 @@ export default function ForgotPasswordPage() {
         </h1>
 
         {sent ? (
-          <p className="mt-6 rounded-xl bg-forest-50 px-4 py-3 text-center text-sm text-forest">
+          <p className="mt-6 rounded-xl bg-ember-50 px-4 py-3 text-center text-sm text-ember">
             {t.reset.sent.replace("{email}", email.trim())}
           </p>
         ) : (
@@ -79,7 +79,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-xl bg-forest py-3 text-base font-semibold text-white shadow-sm transition hover:bg-forest-dark disabled:opacity-60"
+                className="w-full rounded-xl bg-ember py-3 text-base font-semibold text-cream shadow-sm transition hover:bg-ember-dark disabled:opacity-60"
               >
                 {loading ? t.reset.sending : t.reset.sendLink}
               </button>
@@ -88,7 +88,7 @@ export default function ForgotPasswordPage() {
         )}
 
         <p className="mt-6 text-center text-sm text-muted">
-          <Link href="/login" className="font-semibold text-terracotta hover:text-terracotta-dark">
+          <Link href="/login" className="font-semibold text-chef hover:text-chef-dark">
             {t.reset.backToLogin}
           </Link>
         </p>

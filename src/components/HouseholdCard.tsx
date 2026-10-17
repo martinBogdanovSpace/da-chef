@@ -43,7 +43,7 @@ export function HouseholdCard({ members, currentUserId, inviteCode }: Props) {
   return (
     <section className="mt-6 rounded-2xl border border-line bg-surface p-5 shadow-sm">
       <div className="flex items-center gap-2">
-        <Users className="h-5 w-5 text-forest" />
+        <Users className="h-5 w-5 text-ember" />
         <h2 className="font-serif text-xl font-semibold text-ink">{t.household.title}</h2>
       </div>
       <p className="mt-1 text-sm text-muted">{t.household.hint}</p>
@@ -54,7 +54,7 @@ export function HouseholdCard({ members, currentUserId, inviteCode }: Props) {
       <ul className="mt-2 space-y-1.5">
         {members.map((m) => (
           <li key={m.id} className="flex items-center gap-2 text-[15px] text-ink">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-forest-50 text-sm font-semibold text-forest">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ember-50 text-sm font-semibold text-ember">
               {(m.name || m.email).charAt(0).toUpperCase()}
             </span>
             <span className="min-w-0 truncate">
@@ -88,7 +88,7 @@ export function HouseholdCard({ members, currentUserId, inviteCode }: Props) {
         <button
           type="button"
           onClick={share}
-          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-forest py-2.5 text-sm font-semibold text-cream hover:bg-forest-dark"
+          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-ember py-2.5 text-sm font-semibold text-cream hover:bg-ember-dark"
         >
           {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
           {copied ? t.household.copied : t.household.shareInvite}
@@ -108,17 +108,17 @@ export function HouseholdCard({ members, currentUserId, inviteCode }: Props) {
             autoCapitalize="characters"
             placeholder={t.household.codePlaceholder}
             aria-label={t.household.codePlaceholder}
-            className="min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2 font-mono text-base uppercase tracking-widest text-ink placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15"
+            className="min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2 font-mono text-base uppercase tracking-widest text-ink placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15"
           />
           <button
             type="submit"
             disabled={isPending || !code.trim()}
-            className="rounded-xl border border-forest px-4 text-sm font-semibold text-forest hover:bg-forest-50 disabled:opacity-50"
+            className="rounded-xl border border-ember px-4 text-sm font-semibold text-ember hover:bg-ember-50 disabled:opacity-50"
           >
             {isPending ? t.household.joining : t.household.join}
           </button>
         </div>
-        {error && <p className="mt-1.5 text-sm font-medium text-terracotta-dark">{error}</p>}
+        {error && <p className="mt-1.5 text-sm font-medium text-chef-dark">{error}</p>}
       </form>
 
       {!alone && (
@@ -128,7 +128,7 @@ export function HouseholdCard({ members, currentUserId, inviteCode }: Props) {
           onClick={() => {
             if (confirm(t.household.confirmLeave)) startTransition(() => leaveHousehold());
           }}
-          className="mt-5 flex items-center gap-1.5 text-sm font-semibold text-terracotta-dark hover:underline disabled:opacity-50"
+          className="mt-5 flex items-center gap-1.5 text-sm font-semibold text-chef-dark hover:underline disabled:opacity-50"
         >
           <LogOut className="h-4 w-4" />
           {t.household.leave}

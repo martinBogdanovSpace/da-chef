@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useTransition } from "react";
-import { Check, ChefHat, Star } from "lucide-react";
+import { Check, Star } from "lucide-react";
 import { markCooked, setRating } from "@/app/(app)/recipes/actions";
 import { useT } from "@/lib/i18n/client";
 
@@ -12,12 +12,11 @@ type Props = {
   cookedToday: boolean;
 };
 
-// Rating stars plus the "cooked it today" log, shown under the recipe header.
-export function RecipeLogCard({ id, rating, lastCookedLabel, cookedToday }: Props) {
+// Rating stars and when it was last cooked, under the description.
+export function RecipeRating({ id, rating, lastCookedLabel, cookedToday }: Props) {
   const t = useT();
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   const [optimisticRating, setOptimisticRating] = useOptimistic(rating);
-  const [optimisticCooked, setOptimisticCooked] = useOptimistic(cookedToday);
 
   function rate(value: number) {
     // Tapping the current rating again clears it.
@@ -28,57 +27,64 @@ export function RecipeLogCard({ id, rating, lastCookedLabel, cookedToday }: Prop
     });
   }
 
-  function cooked() {
-    startTransition(async () => {
-      setOptimisticCooked(true);
-      await markCooked(id);
-    });
-  }
-
   return (
-    <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
-      <div className="min-w-0">
-        <div className="-ml-1 flex" role="group" aria-label={t.recipes.rating}>
-          {[1, 2, 3, 4, 5].map((value) => {
-            const filled = optimisticRating !== null && value <= optimisticRating;
-            return (
-              <button
-                key={value}
-                type="button"
-                onClick={() => rate(value)}
-                aria-label={t.recipes.rateLabel(value)}
-                aria-pressed={optimisticRating === value}
-                className="p-1 active:scale-90"
-              >
-                <Star
-                  className={`h-5 w-5 ${filled ? "fill-terracotta text-terracotta" : "text-line-strong"}`}
-                />
-              </button>
-            );
-          })}
-        </div>
-        {!optimisticCooked && (
-          <p className="mt-0.5 truncate text-xs font-medium text-subtle">
-            {lastCookedLabel ? t.recipes.lastCooked(lastCookedLabel) : t.recipes.neverCooked}
-          </p>
-        )}
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="-ml-2 flex" role="group" aria-label={t.recipes.rating}>
+        {[1, 2, 3, 4, 5].map((value) => {
+          const filled = optimisticRating !== null && value <= optimisticRating;
+          return (
+            <button
+              key={value}
+              type="button"
+              onClick={() => rate(value)}
+              aria-label={t.recipes.rateLabel(value)}
+              aria-pressed={optimisticRating === value}
+              className="flex h-9 w-8 items-center justify-center active:scale-90"
+            >
+              <Star className={`h-[18px] w-[18px] ${filled ? "fill-chef text-chef" : "text-line-strong"}`} />
+            </button>
+          );
+        })}
       </div>
-      {optimisticCooked ? (
-        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-forest-50 px-3 py-2 text-sm font-semibold text-forest">
-          <Check className="h-4 w-4" />
-          {t.recipes.cookedToday}
-        </span>
-      ) : (
-        <button
-          type="button"
-          onClick={cooked}
-          disabled={pending}
-          className="flex shrink-0 items-center gap-1.5 rounded-full bg-forest px-3 py-2 text-sm font-semibold text-cream hover:bg-forest-dark disabled:opacity-60"
-        >
-          <ChefHat className="h-4 w-4" />
-          {t.recipes.markCooked}
-        </button>
-      )}
+      <span className="text-sm text-subtle">
+        {cookedToday
+          ? t.recipes.cookedToday
+          : lastCookedLabel
+            ? t.recipes.lastCooked(lastCookedLabel)
+            : t.recipes.neverCooked}
+      </span>
     </div>
+  );
+}
+
+// "Cooked it today": logs the date, then shows that it's done.
+export function CookedTodayButton({ id, cookedToday }: { id: string; cookedToday: boolean }) {
+  const t = useT();
+  const [pending, startTransition] = useTransition();
+  const [optimisticCooked, setOptimisticCooked] = useOptimistic(cookedToday);
+
+  if (optimisticCooked) {
+    return (
+      <p className="flex h-[52px] items-center justify-center gap-2 rounded-[14px] bg-ember-50 text-[15px] font-semibold text-ember">
+        <Check className="h-[18px] w-[18px]" strokeWidth={2.5} />
+        {t.recipes.cookedToday}
+      </p>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        startTransition(async () => {
+          setOptimisticCooked(true);
+          await markCooked(id);
+        })
+      }
+      disabled={pending}
+      className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-ember text-base font-semibold text-cream hover:bg-ember-dark disabled:opacity-60"
+    >
+      <Check className="h-[18px] w-[18px]" strokeWidth={2.5} />
+      {t.recipes.markCooked}
+    </button>
   );
 }
