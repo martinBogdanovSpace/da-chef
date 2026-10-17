@@ -33,7 +33,7 @@ export default function LoginPage() {
 
     setLoading(false);
     if (res?.error) {
-      setError(t.auth.invalidCredentials);
+      setError(res.code === "rate_limited" ? t.auth.tooManyAttempts : t.auth.invalidCredentials);
       return;
     }
     router.push(nextPath());
@@ -78,6 +78,7 @@ export default function LoginPage() {
             <input
               id="password"
               type="password"
+              maxLength={128}
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}

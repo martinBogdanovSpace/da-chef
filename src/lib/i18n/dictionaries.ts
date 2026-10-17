@@ -33,6 +33,9 @@ const bg = {
     emailPasswordRequired: "Имейлът и паролата са задължителни.",
     passwordTooShort: "Паролата трябва да е поне 8 символа.",
     emailTaken: "Вече има профил с този имейл.",
+    invalidEmail: "Въведете валиден имейл.",
+    passwordTooLong: "Паролата трябва да е най-много 128 символа.",
+    tooManyAttempts: "Твърде много опити — изчакайте малко и опитайте пак.",
   },
   nav: {
     recipes: "Рецепти",
@@ -461,6 +464,9 @@ const en: Dictionary = {
     emailPasswordRequired: "Email and password are required.",
     passwordTooShort: "Password must be at least 8 characters.",
     emailTaken: "An account with that email already exists.",
+    invalidEmail: "Enter a valid email address.",
+    passwordTooLong: "Password must be at most 128 characters.",
+    tooManyAttempts: "Too many attempts — wait a bit and try again.",
   },
   nav: {
     recipes: "Recipes",

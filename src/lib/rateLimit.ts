@@ -15,15 +15,25 @@ function limitFor(kind: RateLimitKind): number {
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
-// Records the request and says whether the user is over the limit. Stored in the database so the
-// limit holds across server instances; requests arriving at the same instant may slip one over.
+// Records the request and says whether the user is over the limit.
 export async function isRateLimited(kind: RateLimitKind, userId: string): Promise<boolean> {
   const limit = limitFor(kind);
   if (limit === 0) return false;
+  return isOverLimit(`${kind}:${userId}`, limit, WINDOW_MS);
+}
 
-  const key = `${kind}:${userId}`;
-  await prisma.rateLimitHit.deleteMany({ where: { key, createdAt: { lt: new Date(Date.now() - WINDOW_MS) } } });
+// Records a hit for `key` and says whether it already had `limit` hits in the last `windowMs`.
+// Stored in the database so the limit holds across server instances; requests arriving at the
+// same instant may slip one over.
+export async function isOverLimit(key: string, limit: number, windowMs: number): Promise<boolean> {
+  await prisma.rateLimitHit.deleteMany({ where: { key, createdAt: { lt: new Date(Date.now() - windowMs) } } });
   if ((await prisma.rateLimitHit.count({ where: { key } })) >= limit) return true;
   await prisma.rateLimitHit.create({ data: { key } });
   return false;
+}
+
+// The visitor's IP, as reported by Vercel's proxy; "unknown" when running without one.
+export function clientIp(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return forwarded || headers.get("x-real-ip") || "unknown";
 }

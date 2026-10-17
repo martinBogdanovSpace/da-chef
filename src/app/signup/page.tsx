@@ -105,6 +105,7 @@ export default function SignupPage() {
             <input
               id="password"
               type="password"
+              maxLength={128}
               required
               minLength={8}
               value={password}
