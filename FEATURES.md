@@ -145,6 +145,9 @@ The chat is limited to cooking questions. It streams answers via `src/app/api/ch
 | Vercel | `GROQ_API_KEY` and/or `GEMINI_API_KEY` | at least one | All AI features |
 | Vercel | `LLM_MODEL`, `LLM_BASE_URL`, `GEMINI_MODEL` | optional | Override models or provider |
 | Vercel | `RATE_LIMIT_CHAT_PER_MINUTE`, `RATE_LIMIT_AI_PER_MINUTE` | optional | Turn on rate limits |
+| Vercel | `RESEND_API_KEY`, `EMAIL_FROM` | optional | Password reset emails (sender on a domain verified in Resend) |
+| Vercel | `APP_URL` | optional | Public address in emails (defaults to Vercel's production URL) |
+| Vercel | `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN` | optional | Error reporting and source map upload |
 | GitHub Actions | `DATABASE_URL_UNPOOLED` (or `DATABASE_URL`) | ✅ | Daily price import |
 
 ## 11. Data model at a glance
