@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Literata, Onest } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -24,13 +24,19 @@ const literata = Literata({
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
-  return { title: "da chef", description: t.meta.description };
+  return {
+    title: "da chef",
+    description: t.meta.description,
+    applicationName: "da chef",
+    appleWebApp: { title: "da chef", statusBarStyle: "default" },
+  };
 }
 
-export const viewport = {
+// Pinch-zoom stays available; fields are 16px so iOS doesn't zoom in on focus.
+export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
+  themeColor: "#fff7ec",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
