@@ -88,6 +88,26 @@ const bg = {
     view: "Виж планера",
     undo: "Отмени",
   },
+  account: {
+    title: "Вашите данни",
+    download: "Изтегли данните си",
+    delete: "Изтрий профила",
+    deleteTitle: "Да изтрием ли профила ви?",
+    deleteAlone:
+      "Профилът ви и всичко в домакинството ви ще бъдат изтрити: рецепти, меню, списъци и шаблони. Това не може да се върне. Ако искате копие, първо изтеглете данните си.",
+    deleteShared:
+      "Профилът ви ще бъде изтрит и ще излезете от домакинството. Рецептите, които сте добавили, остават за другите членове. Това не може да се върне.",
+    confirmPassword: "Въведете паролата си, за да потвърдите",
+    wrongPassword: "Грешна парола.",
+    deleting: "Изтриване...",
+    deleteForever: "Изтрий завинаги",
+  },
+  legal: {
+    privacy: "Поверителност",
+    terms: "Условия",
+    updated: (date: string) => `Последна промяна: ${date}`,
+    signupConsent: ["С регистрацията приемате ", "условията", " и ", "политиката за поверителност", "."] as string[],
+  },
   profile: {
     title: "Профил",
     language: "Език",
@@ -607,6 +627,26 @@ const en: Dictionary = {
     undone: "Removed from the planner",
     view: "View planner",
     undo: "Undo",
+  },
+  account: {
+    title: "Your data",
+    download: "Download your data",
+    delete: "Delete account",
+    deleteTitle: "Delete your account?",
+    deleteAlone:
+      "Your account and everything in your household will be deleted: recipes, plans, lists and templates. This can't be undone. If you want a copy, download your data first.",
+    deleteShared:
+      "Your account will be deleted and you'll leave the household. The recipes you added stay for the other members. This can't be undone.",
+    confirmPassword: "Enter your password to confirm",
+    wrongPassword: "Wrong password.",
+    deleting: "Deleting...",
+    deleteForever: "Delete forever",
+  },
+  legal: {
+    privacy: "Privacy",
+    terms: "Terms",
+    updated: (date) => `Last updated: ${date}`,
+    signupConsent: ["By signing up you accept the ", "terms", " and the ", "privacy policy", "."],
   },
   profile: {
     title: "Profile",

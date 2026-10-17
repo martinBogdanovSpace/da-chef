@@ -6,6 +6,7 @@ import { HouseholdCard } from "@/components/HouseholdCard";
 import { getDictionary } from "@/lib/i18n/server";
 import { SignOutButton } from "@/components/SignOutButton";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { AccountData } from "@/components/AccountData";
 
 export default async function ProfilePage() {
   const user = await requireUser();
@@ -48,6 +49,8 @@ export default async function ProfilePage() {
       </ul>
 
       <HouseholdCard members={household.members} currentUserId={user.id} inviteCode={household.inviteCode} />
+
+      <AccountData sharedHousehold={household.members.length > 1} />
 
       <div className="mt-8">
         <p className="text-[13px] font-semibold text-ink-soft">{t.profile.language}</p>

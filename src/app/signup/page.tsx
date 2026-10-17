@@ -122,6 +122,17 @@ export default function SignupPage() {
           >
             {loading ? t.auth.creatingAccount : t.auth.signUp}
           </button>
+          <p className="text-center text-xs leading-relaxed text-subtle">
+            {t.legal.signupConsent[0]}
+            <Link href="/terms" className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
+              {t.legal.signupConsent[1]}
+            </Link>
+            {t.legal.signupConsent[2]}
+            <Link href="/privacy" className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
+              {t.legal.signupConsent[3]}
+            </Link>
+            {t.legal.signupConsent[4]}
+          </p>
         </form>
 
         <p className="mt-6 text-center text-sm text-muted">
