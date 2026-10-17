@@ -8,6 +8,8 @@ import { DeleteRecipeButton } from "@/components/DeleteRecipeButton";
 import { DuplicateRecipeButton } from "@/components/DuplicateRecipeButton";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { RecipeRating } from "@/components/RecipeLogCard";
+import { AddToPlannerButton, type PlannerWeek } from "@/components/AddToPlannerButton";
+import { addDays, getWeekStart, weekStartParam } from "@/lib/week";
 import { ScaledIngredients } from "@/components/ScaledIngredients";
 import { RecipeSections } from "@/components/RecipeSections";
 import { describeLastCooked } from "@/lib/format";
@@ -49,6 +51,40 @@ export default async function RecipeDetailPage({
   // Ingredients not matched to store products yet are matched in the background.
   scheduleMatching(user.householdId, unmatched);
   const cost = costs.get(recipe.id);
+
+  // This week and next, for the "add to planner" sheet.
+  const thisWeek = getWeekStart(new Date());
+  const weekStarts = [thisWeek, addDays(thisWeek, 7)];
+  const [plans, done] = await Promise.all([
+    prisma.mealPlan.findMany({
+      where: { householdId: user.householdId, weekStartDate: { in: weekStarts } },
+      orderBy: [{ dayOfWeek: "asc" }, { slot: "asc" }, { position: "asc" }],
+      select: { weekStartDate: true, dayOfWeek: true, slot: true, recipeId: true, recipe: { select: { title: true } } },
+    }),
+    prisma.doneDay.findMany({
+      where: { householdId: user.householdId, weekStartDate: { in: weekStarts } },
+      select: { weekStartDate: true, dayOfWeek: true },
+    }),
+  ]);
+  const plannerWeeks: PlannerWeek[] = weekStarts.map((start) => ({
+    weekStartIso: weekStartParam(start),
+    days: t.planner.days.map((_, dayOfWeek) => {
+      const date = addDays(start, dayOfWeek);
+      return {
+        dayOfWeek,
+        shortName: date
+          .toLocaleDateString(t.meta.intlLocale, { weekday: "short", timeZone: "UTC" })
+          .replace(".", "")
+          .toLocaleUpperCase(t.meta.intlLocale),
+        dayNumber: date.getUTCDate(),
+      };
+    }),
+    doneDays: done.filter((d) => d.weekStartDate.getTime() === start.getTime()).map((d) => d.dayOfWeek),
+    entries: plans
+      .filter((p) => p.weekStartDate.getTime() === start.getTime())
+      .map((p) => ({ dayOfWeek: p.dayOfWeek, slot: p.slot, title: p.recipe.title, recipeId: p.recipeId })),
+  }));
+  const breakfastCategory = categories.find((c) => c.isBreakfast)?.id;
   const euro = (n: number) => formatEuro(n, t.meta.intlLocale);
 
   const stats = [
@@ -86,7 +122,7 @@ export default async function RecipeDetailPage({
         </div>
       </div>
 
-      <header className="mt-4 md:mt-6">
+      <header className="mt-4 md:mt-6 md:flex md:items-start md:gap-14">
         <div className="min-w-0 md:flex-1">
           {recipe.categories.length > 0 && (
             <ul className="flex flex-wrap gap-x-2 text-xs font-semibold uppercase tracking-[0.14em] text-ember">
@@ -119,6 +155,13 @@ export default async function RecipeDetailPage({
             rating={recipe.rating}
             lastCookedLabel={lastCooked.label}
             cookedToday={lastCooked.today}
+          />
+        </div>
+        <div className="mt-5 md:mt-8 md:w-72 md:shrink-0">
+          <AddToPlannerButton
+            recipeId={recipe.id}
+            breakfast={recipe.categories.some((c) => c.id === breakfastCategory)}
+            weeks={plannerWeeks}
           />
         </div>
       </header>
