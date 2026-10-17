@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
 // without it the build skips the upload.
 export default withSentryConfig(nextConfig, {
   org: process.env.SENTRY_ORG ?? "da-chef",
-  project: process.env.SENTRY_PROJECT,
+  project: process.env.SENTRY_PROJECT ?? "da-chef",
   authToken: process.env.SENTRY_AUTH_TOKEN,
   silent: !process.env.CI,
   widenClientFileUpload: true,
