@@ -7,7 +7,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { DeleteRecipeButton } from "@/components/DeleteRecipeButton";
 import { DuplicateRecipeButton } from "@/components/DuplicateRecipeButton";
 import { FavoriteButton } from "@/components/FavoriteButton";
-import { CookedTodayButton, RecipeRating } from "@/components/RecipeLogCard";
+import { RecipeRating } from "@/components/RecipeLogCard";
 import { ScaledIngredients } from "@/components/ScaledIngredients";
 import { RecipeSections } from "@/components/RecipeSections";
 import { describeLastCooked } from "@/lib/format";
@@ -86,7 +86,7 @@ export default async function RecipeDetailPage({
         </div>
       </div>
 
-      <header className="mt-4 md:mt-6 md:flex md:items-start md:gap-14">
+      <header className="mt-4 md:mt-6">
         <div className="min-w-0 md:flex-1">
           {recipe.categories.length > 0 && (
             <ul className="flex flex-wrap gap-x-2 text-xs font-semibold uppercase tracking-[0.14em] text-ember">
@@ -120,9 +120,6 @@ export default async function RecipeDetailPage({
             lastCookedLabel={lastCooked.label}
             cookedToday={lastCooked.today}
           />
-        </div>
-        <div className="mt-5 md:mt-8 md:w-72 md:shrink-0">
-          <CookedTodayButton id={recipe.id} cookedToday={lastCooked.today} />
         </div>
       </header>
 

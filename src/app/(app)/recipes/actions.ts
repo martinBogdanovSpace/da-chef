@@ -193,11 +193,6 @@ export async function setRating(id: string, rating: number | null) {
   revalidateRecipe(id);
 }
 
-export async function markCooked(id: string) {
-  await requireOwnRecipe(id);
-  await prisma.recipe.update({ where: { id }, data: { lastCookedAt: new Date() } });
-  revalidateRecipe(id);
-}
 
 // Public recipes can be opened by anyone with the link and are listed in Explore.
 export async function setPublic(id: string, isPublic: boolean) {
