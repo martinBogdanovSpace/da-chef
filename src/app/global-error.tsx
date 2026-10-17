@@ -1,6 +1,7 @@
 "use client";
 
 import "./globals.css";
+import * as Sentry from "@sentry/nextjs";
 import { useEffect, useSyncExternalStore } from "react";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, dictionaries, isLocale, type Locale } from "@/lib/i18n/dictionaries";
 
@@ -21,6 +22,8 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
   const locale = useSyncExternalStore(noSubscribe, cookieLocale, () => DEFAULT_LOCALE);
   useEffect(() => {
     console.error(error);
+    // Server errors (those with a digest) are already reported from the server.
+    if (!error.digest) Sentry.captureException(error);
   }, [error]);
   const t = dictionaries[locale];
 

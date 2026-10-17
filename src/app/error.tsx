@@ -1,5 +1,6 @@
 "use client";
 
+import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 import Link from "next/link";
 import { ChefHat } from "lucide-react";
@@ -9,6 +10,8 @@ export default function Error({ error, retry }: { error: Error & { digest?: stri
   const t = useT();
   useEffect(() => {
     console.error(error);
+    // Server errors (those with a digest) are already reported from the server.
+    if (!error.digest) Sentry.captureException(error);
   }, [error]);
 
   return (
