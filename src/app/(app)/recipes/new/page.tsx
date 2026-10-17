@@ -14,11 +14,11 @@ export default async function NewRecipePage() {
   ]);
 
   return (
-    <div className="mx-auto max-w-lg px-4 pt-8">
-      <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">{t.recipes.newRecipe}</h1>
-      <div className="mt-6">
+    <div className="mx-auto max-w-lg px-5 md:max-w-2xl md:px-10">
+      <div>
         <RecipeForm
           onSubmit={createRecipe}
+          heading={t.recipes.newRecipe}
           submitLabel={t.recipes.createRecipe}
           categories={categories}
           suggestions={suggestions}

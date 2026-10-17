@@ -46,7 +46,7 @@ export function CategoryPicker({ categories, value, onChange, onCreated }: Props
 
   return (
     <div>
-      <p className="block text-sm font-medium text-ink-soft">{t.form.categories}</p>
+      <p className="block text-[13px] font-semibold text-ink-soft">{t.form.categories}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {categories.map((category) => {
           const selected = value.includes(category.id);
@@ -56,10 +56,10 @@ export function CategoryPicker({ categories, value, onChange, onCreated }: Props
               type="button"
               onClick={() => toggle(category.id)}
               aria-pressed={selected}
-              className={`flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-medium transition ${
+              className={`flex h-10 items-center gap-1.5 rounded-full border-[1.5px] px-3.5 text-sm font-medium transition ${
                 selected
-                  ? "border-ember bg-ember text-cream"
-                  : "border-line-strong bg-surface text-ink-soft hover:bg-cream-200"
+                  ? "border-chef-200 bg-ember-50 text-ember"
+                  : "border-line bg-surface text-ink-soft hover:bg-cream-200"
               }`}
             >
               {selected && <Check className="h-3.5 w-3.5" />}
@@ -90,20 +90,20 @@ export function CategoryPicker({ categories, value, onChange, onCreated }: Props
             enterKeyHint="done"
             placeholder={t.categories.namePlaceholder}
             aria-label={t.categories.newCategory}
-            className="w-44 rounded-full border border-ember bg-surface px-3 py-1.5 text-base text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-ember/15 sm:text-sm"
+            className="h-10 w-44 rounded-full border-[1.5px] border-ember bg-surface px-3.5 text-base text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-ember/15 sm:text-sm"
           />
         ) : (
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="flex items-center gap-1 rounded-full border border-dashed border-line-strong px-3 py-1.5 text-sm font-medium text-muted hover:border-ember hover:text-ember"
+            className="flex h-10 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-line-strong px-3.5 text-sm font-medium text-ember hover:border-ember"
           >
             <Plus className="h-3.5 w-3.5" />
             {t.categories.newCategory}
           </button>
         )}
       </div>
-      {error && <p className="mt-1.5 text-xs font-medium text-chef-dark">{error}</p>}
+      {error && <p className="mt-1.5 text-[13px] font-medium text-danger">{error}</p>}
     </div>
   );
 }

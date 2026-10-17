@@ -6,22 +6,35 @@ import { deleteRecipe } from "@/app/(app)/recipes/actions";
 import { useT } from "@/lib/i18n/client";
 import { Sheet } from "@/components/Sheet";
 
-export function DeleteRecipeButton({ id, title }: { id: string; title: string }) {
+export function DeleteRecipeButton({ id, title, variant = "icon" }: { id: string; title: string; variant?: "icon" | "text" }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={t.recipes.delete}
-        title={t.recipes.delete}
-        className="flex h-11 w-11 items-center justify-center rounded-full text-danger hover:bg-ember-50"
-      >
-        <Trash2 className="h-5 w-5" strokeWidth={1.75} />
-      </button>
+      {variant === "text" ? (
+        <div className="mt-8 border-t border-line pt-5">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="flex h-11 items-center gap-2 text-[15px] font-semibold text-danger hover:underline"
+          >
+            <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            {t.recipes.deleteRecipe}
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={t.recipes.delete}
+          title={t.recipes.delete}
+          className="flex h-11 w-11 items-center justify-center rounded-full text-danger hover:bg-ember-50"
+        >
+          <Trash2 className="h-5 w-5" strokeWidth={1.75} />
+        </button>
+      )}
       {open && (
         <Sheet title={t.recipes.confirmDeleteTitle(title)} onClose={() => !pending && setOpen(false)}>
           <p className="text-[15px] leading-relaxed text-muted">{t.recipes.confirmDeleteBody}</p>

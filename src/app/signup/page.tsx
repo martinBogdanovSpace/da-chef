@@ -4,10 +4,10 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChefHat } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { nextPath, withNext } from "@/lib/nextPath";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { Logo } from "@/components/Logo";
 
 const inputClass =
   "mt-1 w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15";
@@ -61,11 +61,9 @@ export default function SignupPage() {
       </div>
       <div className="w-full max-w-sm">
         <div className="flex justify-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ember text-cream">
-            <ChefHat className="h-6 w-6" />
-          </span>
+          <Logo />
         </div>
-        <h1 className="mt-4 text-center font-serif text-3xl font-semibold tracking-tight text-ink">
+        <h1 className="mt-7 text-center font-serif text-[34px] leading-tight font-medium tracking-tight text-ink">
           {t.auth.createAccount}
         </h1>
         <p className="mt-1 text-center text-sm text-muted">{t.auth.signupSubtitle}</p>

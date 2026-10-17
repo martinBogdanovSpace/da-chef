@@ -44,7 +44,7 @@ export function HouseholdCard({ members, currentUserId, inviteCode }: Props) {
     <section className="mt-6 rounded-2xl border border-line bg-surface p-5 shadow-sm">
       <div className="flex items-center gap-2">
         <Users className="h-5 w-5 text-ember" />
-        <h2 className="font-serif text-xl font-semibold text-ink">{t.household.title}</h2>
+        <h2 className="font-serif text-xl font-medium text-ink">{t.household.title}</h2>
       </div>
       <p className="mt-1 text-sm text-muted">{t.household.hint}</p>
 

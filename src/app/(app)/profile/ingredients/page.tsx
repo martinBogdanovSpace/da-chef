@@ -33,7 +33,7 @@ export default async function IngredientsPage() {
     .sort((a, b) => a.name.localeCompare(b.name, t.meta.intlLocale));
 
   return (
-    <div className="mx-auto max-w-lg px-4 pt-6">
+    <div className="mx-auto max-w-lg px-5 pt-5 md:max-w-2xl md:px-10 md:pt-8">
       <Link
         href="/profile"
         className="-ml-1 flex w-fit items-center gap-0.5 rounded-lg py-1 pr-2 text-sm font-medium text-muted hover:text-ink"
@@ -41,7 +41,7 @@ export default async function IngredientsPage() {
         <ChevronLeft className="h-4 w-4" />
         {t.ingredients.back}
       </Link>
-      <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-ink">{t.ingredients.title}</h1>
+      <h1 className="mt-3 font-serif text-[38px] font-medium leading-tight tracking-tight text-ink">{t.ingredients.title}</h1>
       <p className="mt-1 text-sm text-muted">{t.ingredients.hint}</p>
       <IngredientManager ingredients={list} />
     </div>

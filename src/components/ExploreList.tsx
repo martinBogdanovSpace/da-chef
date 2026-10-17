@@ -71,7 +71,7 @@ export function ExploreList({ recipes }: { recipes: ExploreRecipe[] }) {
                 className="block rounded-2xl border border-line bg-surface p-4 shadow-[0_1px_3px_rgba(60,45,25,0.06)] transition hover:border-line-strong active:scale-[0.99]"
               >
                 <div className="flex items-baseline justify-between gap-3">
-                  <p className="min-w-0 truncate font-serif text-lg font-semibold text-ink">{recipe.title}</p>
+                  <p className="min-w-0 truncate font-serif text-lg font-medium text-ink">{recipe.title}</p>
                   {recipe.own ? (
                     <span className="shrink-0 rounded-full bg-ember-50 px-2 py-0.5 text-[11px] font-semibold text-ember">
                       {t.sharing.yours}

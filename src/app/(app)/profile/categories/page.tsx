@@ -15,7 +15,7 @@ export default async function CategoriesPage() {
   });
 
   return (
-    <div className="mx-auto max-w-lg px-4 pt-6">
+    <div className="mx-auto max-w-lg px-5 pt-5 md:max-w-2xl md:px-10 md:pt-8">
       <Link
         href="/profile"
         className="-ml-1 flex w-fit items-center gap-0.5 rounded-lg py-1 pr-2 text-sm font-medium text-muted hover:text-ink"
@@ -23,7 +23,7 @@ export default async function CategoriesPage() {
         <ChevronLeft className="h-4 w-4" />
         {t.categories.back}
       </Link>
-      <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-ink">{t.categories.title}</h1>
+      <h1 className="mt-3 font-serif text-[38px] font-medium leading-tight tracking-tight text-ink">{t.categories.title}</h1>
       <p className="mt-1 text-sm text-muted">{t.categories.hint}</p>
       <CategoryManager
         initialCategories={categories.map((c) => ({

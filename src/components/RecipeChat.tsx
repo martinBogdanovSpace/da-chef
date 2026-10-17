@@ -126,7 +126,10 @@ export function RecipeChat({ context, categories, onUseRecipe, recipes = [] }: P
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-24 right-4 z-30 flex items-center gap-2 rounded-full bg-ember py-3 pl-4 pr-5 text-sm font-semibold text-cream shadow-[0_6px_20px_rgba(160,48,26,0.3)] hover:bg-ember-dark md:bottom-8 md:right-8"
+        className={`fixed right-4 z-30 flex items-center gap-2 rounded-full bg-ember py-3 pl-4 pr-5 text-sm font-semibold text-cream shadow-[0_6px_20px_rgba(160,48,26,0.3)] hover:bg-ember-dark md:right-8 ${
+          // Above the recipe form's save bar; elsewhere above the tab bar.
+          context.type === "draft" ? "bottom-32 md:bottom-28" : "bottom-24 md:bottom-8"
+        }`}
       >
         <MessageCircle className="h-5 w-5" />
         {copy.open}

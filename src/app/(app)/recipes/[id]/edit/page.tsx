@@ -5,6 +5,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { getRecipeSuggestions } from "@/lib/recipeSuggestions";
 import { getCategories } from "@/lib/categories";
 import { RecipeForm } from "@/components/RecipeForm";
+import { DeleteRecipeButton } from "@/components/DeleteRecipeButton";
 import { updateRecipe, type RecipeFormValues } from "../../actions";
 
 export default async function EditRecipePage({
@@ -50,15 +51,16 @@ export default async function EditRecipePage({
   ]);
 
   return (
-    <div className="mx-auto max-w-lg px-4 pt-8">
-      <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">{t.recipes.editRecipe}</h1>
-      <div className="mt-6">
+    <div className="mx-auto max-w-lg px-5 md:max-w-2xl md:px-10">
+      <div>
         <RecipeForm
           initialValues={initialValues}
           onSubmit={updateRecipe.bind(null, id)}
+          heading={t.form.editHeading}
           submitLabel={t.recipes.saveChanges}
           categories={categories}
           suggestions={suggestions}
+          footer={<DeleteRecipeButton id={id} title={recipe.title} variant="text" />}
         />
       </div>
     </div>

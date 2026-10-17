@@ -105,7 +105,7 @@ function DealCard({ offer }: { offer: Offer }) {
       </p>
       <p className="mt-0.5 line-clamp-2 text-sm text-ink">{product.name}</p>
       <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-        <span className="font-serif text-lg font-semibold text-ink">
+        <span className="font-serif text-lg font-medium text-ink">
           {formatEuro(offer.cost ?? currentPrice(product), locale)}
         </span>
         {product.cardOnly && (
@@ -151,7 +151,7 @@ function OfferCard({ chain, offer, cheapest }: { chain: FullChain; offer?: Offer
         <>
           <p className="mt-0.5 line-clamp-2 text-sm text-ink">{product.name}</p>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-            <span className="font-serif text-lg font-semibold text-ink">
+            <span className="font-serif text-lg font-medium text-ink">
               {formatEuro(offer.cost ?? currentPrice(product), locale)}
             </span>
             {product.promoPrice !== null && (
@@ -378,7 +378,13 @@ function ProductPicker({ itemName, onDone }: { itemName: string; onDone: () => v
 }
 
 // The estimated bill for what's left to buy: per shop, and buying each item where it's cheaper.
-export function ListTotalsCard({ prices }: { prices: (ItemPrice | undefined)[] }) {
+export function ListTotalsCard({
+  prices,
+  priceDateLabel,
+}: {
+  prices: (ItemPrice | undefined)[];
+  priceDateLabel?: string | null;
+}) {
   const t = useT();
   const locale = t.meta.intlLocale;
   const totals = listTotals(
@@ -389,56 +395,45 @@ export function ListTotalsCard({ prices }: { prices: (ItemPrice | undefined)[] }
   );
   if (totals.withDeals.items === 0) return null;
 
-  const cheaper =
-    totals.perChain.lidl.items === totals.perChain.kaufland.items
-      ? totals.perChain.lidl.total <= totals.perChain.kaufland.total
-        ? "lidl"
-        : "kaufland"
-      : null;
-  const rows: { key: string; label: string; total: number; items: number; strong?: boolean }[] = [
-    ...FULL_CHAINS.filter((c) => totals.perChain[c].items > 0).map((c) => ({
-      key: c,
-      label: CHAIN_NAMES[c],
-      ...totals.perChain[c],
-      strong: c === cheaper,
-    })),
-  ];
-  if (totals.combined.items > 0) rows.push({ key: "mix", label: t.shopping.prices.bestMix, ...totals.combined });
-  // Only worth a line when Billa's offers make the bill cheaper or price more of it.
+  const tiles: { key: FullChain | "mix"; label: string; total: number; items: number }[] = FULL_CHAINS.filter(
+    (c) => totals.perChain[c].items > 0
+  ).map((c) => ({
+    key: c,
+    label: CHAIN_NAMES[c],
+    ...totals.perChain[c],
+  }));
+  if (totals.combined.items > 0) tiles.push({ key: "mix", label: t.shopping.prices.cheapest, ...totals.combined });
+  // Only worth a mention when Billa's offers make the bill cheaper or price more of it.
   const dealsHelp =
     totals.withDeals.total < totals.combined.total - 0.005 || totals.withDeals.items > totals.combined.items;
-  if (dealsHelp) rows.push({ key: "deals", label: t.shopping.prices.withDeals, ...totals.withDeals });
 
   return (
-    <section className="mt-4 rounded-2xl border border-line bg-surface px-4 py-3 shadow-[0_1px_3px_rgba(60,45,25,0.06)]">
-      <p className="font-serif text-lg font-semibold text-ink">{t.shopping.prices.totalsTitle}</p>
-      <p className="text-xs text-subtle">{t.shopping.prices.totalsHint}</p>
-      <dl className="mt-2 divide-y divide-line">
-        {rows.map((row) => (
-          <div key={row.key} className="flex items-baseline justify-between gap-3 py-1.5">
-            <dt
-              className={`text-sm ${
-                row.key === "mix" ? "font-semibold text-ember" : row.key === "deals" ? "font-semibold text-chef-dark" : "text-ink-soft"
-              }`}
-            >
-              {row.label}
-            </dt>
-            <dd className="flex items-baseline gap-2">
-              <span className="text-xs tabular-nums text-subtle">
-                {t.shopping.prices.coverage(row.items, totals.itemCount)}
-              </span>
-              <span
-                className={`min-w-[4.5rem] text-right font-serif text-lg font-semibold tabular-nums ${
-                  row.key === "mix" || row.strong ? "text-ember" : row.key === "deals" ? "text-chef-dark" : "text-ink"
-                }`}
-              >
-                {formatEuro(row.total, locale)}
-              </span>
+    <section aria-label={t.shopping.prices.totalsTitle} className="mt-5">
+      <dl className={`grid gap-2 ${tiles.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+        {tiles.map((tile) => (
+          <div
+            key={tile.key}
+            className={`rounded-[14px] px-3 py-2.5 ${tile.key === "mix" ? "bg-ember-50" : "bg-cream-200"}`}
+          >
+            <dt className={`text-xs ${tile.key === "mix" ? "font-semibold text-ember" : "text-subtle"}`}>{tile.label}</dt>
+            <dd className={`mt-0.5 font-serif text-[19px] font-medium tabular-nums ${tile.key === "mix" ? "text-ember" : ""}`}>
+              {formatEuro(tile.total, locale)}
             </dd>
+            {tile.items < totals.itemCount && (
+              <dd className="text-[11px] text-subtle">{t.shopping.prices.coverage(tile.items, totals.itemCount)}</dd>
+            )}
           </div>
         ))}
       </dl>
-      {totals.unpriced > 0 && <p className="mt-1 text-xs text-subtle">{t.shopping.prices.unpriced(totals.unpriced)}</p>}
+      <p className="mt-2 text-xs leading-relaxed text-subtle">
+        {[
+          priceDateLabel && t.shopping.prices.source(priceDateLabel),
+          totals.unpriced > 0 && t.shopping.prices.unpriced(totals.unpriced),
+          dealsHelp && `${t.shopping.prices.withDeals} ${formatEuro(totals.withDeals.total, locale)}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
     </section>
   );
 }
