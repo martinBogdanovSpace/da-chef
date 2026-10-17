@@ -65,8 +65,52 @@ export async function setDayDone(weekStartIso: string, dayOfWeek: number, done: 
   } else {
     await prisma.doneDay.deleteMany({ where: { householdId, weekStartDate, dayOfWeek } });
   }
+  await syncLastCooked(householdId, weekStartDate, dayOfWeek, done);
   revalidatePath("/planner");
   revalidatePath("/shopping-list");
+  revalidatePath("/recipes", "layout");
+}
+
+// A done day's meals were cooked that day, so that becomes their "last cooked" date (leftovers
+// were cooked earlier and don't count). Reopening the day goes back to each recipe's latest
+// other done day, or to no date if that day was the only one.
+async function syncLastCooked(householdId: string, weekStartDate: Date, dayOfWeek: number, done: boolean) {
+  const day = addDays(weekStartDate, dayOfWeek);
+  const planned = await prisma.mealPlan.findMany({
+    where: { householdId, weekStartDate, dayOfWeek, isLeftover: false },
+    select: { recipeId: true },
+  });
+  const recipeIds = [...new Set(planned.map((e) => e.recipeId))];
+  if (recipeIds.length === 0) return;
+
+  if (done) {
+    await prisma.recipe.updateMany({
+      where: { id: { in: recipeIds }, householdId, OR: [{ lastCookedAt: null }, { lastCookedAt: { lt: day } }] },
+      data: { lastCookedAt: day },
+    });
+    return;
+  }
+
+  const [plans, doneDays, recipes] = await Promise.all([
+    prisma.mealPlan.findMany({
+      where: { householdId, recipeId: { in: recipeIds }, isLeftover: false },
+      select: { recipeId: true, weekStartDate: true, dayOfWeek: true },
+    }),
+    prisma.doneDay.findMany({ where: { householdId }, select: { weekStartDate: true, dayOfWeek: true } }),
+    prisma.recipe.findMany({ where: { id: { in: recipeIds }, householdId }, select: { id: true, lastCookedAt: true } }),
+  ]);
+  const doneKeys = new Set(doneDays.map((d) => `${d.weekStartDate.getTime()}:${d.dayOfWeek}`));
+  for (const recipe of recipes) {
+    const latest = plans
+      .filter((p) => p.recipeId === recipe.id && doneKeys.has(`${p.weekStartDate.getTime()}:${p.dayOfWeek}`))
+      .map((p) => addDays(p.weekStartDate, p.dayOfWeek).getTime())
+      .reduce((max, t) => Math.max(max, t), 0);
+    // Only undo a date this day set; a date from elsewhere (an older manual mark) stays.
+    const next = latest > 0 ? new Date(latest) : recipe.lastCookedAt?.getTime() === day.getTime() ? null : recipe.lastCookedAt;
+    if (next?.getTime() !== recipe.lastCookedAt?.getTime()) {
+      await prisma.recipe.update({ where: { id: recipe.id }, data: { lastCookedAt: next } });
+    }
+  }
 }
 
 function loadWeek(householdId: string, weekStartDate: Date): Promise<PlannedEntry[]> {

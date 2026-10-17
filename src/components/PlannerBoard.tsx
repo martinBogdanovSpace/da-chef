@@ -18,12 +18,15 @@ import {
 import {
   BookOpen,
   CalendarRange,
-  CircleCheck,
+  Check,
+  ChevronLeft,
+  ChevronRight,
   Dices,
   GripVertical,
   Plus,
   Repeat,
   Replace,
+  ShoppingCart,
   Shuffle,
   Trash2,
   Undo2,
@@ -47,6 +50,8 @@ import { useT } from "@/lib/i18n/client";
 import { BREAKFAST, SLOTS, DEFAULT_RANDOM_OPTIONS, parseRandomOptions, type RandomOptions } from "@/lib/mealRandom";
 import { getWeekStart, weekStartParam } from "@/lib/week";
 import { Sheet } from "@/components/Sheet";
+import { PendingButton } from "@/components/PendingButton";
+import { generateAndOpenShoppingList } from "@/app/(app)/shopping-list/actions";
 import { RandomMenuSheet, WeekMenuSheet, type TemplateSummary } from "@/components/PlannerMenus";
 import { RecipePicker, type PlannerRecipe } from "@/components/RecipePicker";
 import type { CategoryOption } from "@/lib/categories";
@@ -109,7 +114,10 @@ type DragData = { recipe: Recipe } | { entry: PlannedEntry; title: string };
 
 type Props = {
   weekStartIso: string;
-  days: { dayOfWeek: number; name: string; dateLabel: string }[];
+  rangeLabel: string;
+  prevHref: string;
+  nextHref: string;
+  days: { dayOfWeek: number; name: string; shortName: string; dayNumber: number }[];
   recipes: Recipe[];
   categories: CategoryOption[];
   templates: TemplateSummary[];
@@ -141,6 +149,9 @@ function mealsCost(entries: PlannedEntry[], costs: Record<string, RecipeCost | n
 
 export function PlannerBoard({
   weekStartIso,
+  rangeLabel,
+  prevHref,
+  nextHref,
   days,
   recipes,
   categories,
@@ -343,33 +354,49 @@ export function PlannerBoard({
       onDragEnd={handleDragEnd}
       onDragCancel={() => setDragTitle(null)}
     >
-      <div className="sticky top-0 z-20 -mx-4 border-b border-line bg-cream/95 px-4 pb-3 pt-3 backdrop-blur">
-        <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-subtle">
-            {t.planner.dragHint}
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ember">
+            {relation === "current" ? t.planner.thisWeek : t.planner.week}
           </p>
-          <div className="flex shrink-0 gap-1">
-            <button
-              type="button"
-              onClick={() => setMenu("random")}
-              disabled={isPending}
-              className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-terracotta hover:bg-terracotta-50 disabled:opacity-50"
-            >
-              <Shuffle className="h-3.5 w-3.5" />
-              {t.planner.randomize}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMenu("week")}
-              disabled={isPending}
-              className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-forest hover:bg-forest-50 disabled:opacity-50"
-            >
-              <CalendarRange className="h-3.5 w-3.5" />
-              {t.planner.weekMenu}
-            </button>
-          </div>
+          <h1 className="mt-2 font-serif text-[34px] font-medium leading-[1.08] tracking-tight md:text-[40px]">
+            {rangeLabel}
+          </h1>
         </div>
-        <div className="mt-2 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        <div className="-mr-2.5 mt-3.5 flex shrink-0">
+          <Link
+            href={prevHref}
+            aria-label={t.planner.prevWeek}
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-cream-200"
+          >
+            <ChevronLeft className="h-[22px] w-[22px]" strokeWidth={1.75} />
+          </Link>
+          <Link
+            href={nextHref}
+            aria-label={t.planner.nextWeek}
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-cream-200"
+          >
+            <ChevronRight className="h-[22px] w-[22px]" strokeWidth={1.75} />
+          </Link>
+        </div>
+      </header>
+      <WeekCost entries={entries} costs={costs} />
+
+      <div className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:px-0">
+        <button type="button" onClick={() => setMenu("random")} disabled={isPending} className={toolClass}>
+          <Shuffle className="h-4 w-4" strokeWidth={1.75} />
+          {t.planner.randomize}
+        </button>
+        <button type="button" onClick={() => setMenu("week")} disabled={isPending} className={toolClass}>
+          <CalendarRange className="h-4 w-4" strokeWidth={1.75} />
+          {t.planner.weekMenu}
+        </button>
+      </div>
+
+      {/* Quick picks to drag onto a meal; stays in reach while scrolling the week on a phone. */}
+      <div className="sticky top-0 z-20 -mx-5 mt-4 border-y border-line bg-cream/95 px-5 py-2.5 backdrop-blur md:mx-0 md:rounded-2xl md:border md:px-3 lg:static">
+        <p className="text-xs text-subtle">{t.planner.dragHint}</p>
+        <div className="mt-2 flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]">
           {picks.map((recipe) => (
             <DraggableRecipeChip key={recipe.id} recipe={recipe} />
           ))}
@@ -377,28 +404,30 @@ export function PlannerBoard({
       </div>
 
       {notice && (
-        <div className="mt-3 flex items-start gap-2 rounded-xl border border-terracotta-200 bg-terracotta-50 px-3 py-2 text-sm text-terracotta-dark">
+        <div
+          role="alert"
+          className="mt-3 flex items-start gap-2 rounded-[14px] bg-ember-50 px-4 py-3 text-sm text-ink-soft"
+        >
           <p className="flex-1">{notice}</p>
           <button
             type="button"
             onClick={() => setNotice(null)}
             aria-label={t.planner.close}
-            className="rounded p-0.5 hover:bg-terracotta-100"
+            className="-my-2 -mr-2 flex h-9 w-9 items-center justify-center rounded-full hover:bg-ember-100"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      <WeekCost entries={entries} costs={costs} />
-
-      <div className="mt-4 space-y-3">
+      <div className="mt-3 lg:mt-6 lg:grid lg:grid-cols-7 lg:grid-rows-[repeat(5,auto)] lg:border-y lg:border-line">
         {days.map((day) => (
           <DayCard
             key={day.dayOfWeek}
             dayOfWeek={day.dayOfWeek}
             name={day.name}
-            dateLabel={day.dateLabel}
+            shortName={day.shortName}
+            dayNumber={day.dayNumber}
             isToday={today === day.dayOfWeek}
             done={doneDays.has(day.dayOfWeek)}
             canToggleDone={doneDays.has(day.dayOfWeek) || hasStarted(day.dayOfWeek)}
@@ -416,6 +445,20 @@ export function PlannerBoard({
         ))}
       </div>
 
+      <form
+        action={generateAndOpenShoppingList.bind(null, weekStartIso)}
+        className="sticky bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 -mx-5 mt-4 border-t border-line bg-cream px-5 py-3 md:static md:mx-0 md:mt-7 md:flex md:items-center md:gap-6 md:border-0 md:px-0"
+      >
+        <PendingButton
+          pendingLabel={t.planner.updatingList}
+          className="flex h-[52px] w-full shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-[14px] bg-ember px-6 text-base font-semibold text-cream hover:bg-ember-dark disabled:opacity-60 md:w-auto"
+        >
+          <ShoppingCart className="h-5 w-5" />
+          {t.planner.updateList}
+        </PendingButton>
+        <p className="mt-2 hidden text-sm text-subtle md:mt-0 md:block">{t.planner.updateListHint}</p>
+      </form>
+
       <DragOverlay dropAnimation={null}>
         {dragTitle ? <ChipBody title={dragTitle} floating /> : null}
       </DragOverlay>
@@ -430,7 +473,7 @@ export function PlannerBoard({
         >
           <div className="space-y-2">
             <Link href={`/recipes/${openEntry.recipeId}`} className={sheetActionClass}>
-              <BookOpen className="h-5 w-5 text-forest" />
+              <BookOpen className="h-5 w-5 text-ember" />
               {t.planner.openRecipe}
             </Link>
             {/* A done day is locked: its meals can only be looked at. */}
@@ -442,7 +485,7 @@ export function PlannerBoard({
                     onClick={() => handleLeftoversNextDay(openEntry.id)}
                     className={sheetActionClass}
                   >
-                    <Repeat className="h-5 w-5 text-forest" />
+                    <Repeat className="h-5 w-5 text-ember" />
                     {t.planner.leftoversNextDay}
                   </button>
                 )}
@@ -454,21 +497,21 @@ export function PlannerBoard({
                   }}
                   className={sheetActionClass}
                 >
-                  <Replace className="h-5 w-5 text-forest" />
+                  <Replace className="h-5 w-5 text-ember" />
                   {t.planner.replaceRecipe}
                 </button>
                 <button type="button" onClick={() => handleToggleLeftover(openEntry)} className={sheetActionClass}>
                   {openEntry.isLeftover ? (
-                    <Undo2 className="h-5 w-5 text-forest" />
+                    <Undo2 className="h-5 w-5 text-ember" />
                   ) : (
-                    <Repeat className="h-5 w-5 text-forest" />
+                    <Repeat className="h-5 w-5 text-ember" />
                   )}
                   {openEntry.isLeftover ? t.planner.unmarkLeftover : t.planner.markLeftover}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleRemove(openEntry.id)}
-                  className={`${sheetActionClass} text-terracotta-dark`}
+                  className={`${sheetActionClass} text-danger`}
                 >
                   <Trash2 className="h-5 w-5" />
                   {t.planner.removeFromDay}
@@ -476,7 +519,7 @@ export function PlannerBoard({
               </>
             )}
           </div>
-          <p className="mt-3 text-xs text-subtle">
+          <p className="mt-3 text-sm text-subtle">
             {doneDays.has(openEntry.dayOfWeek) ? t.planner.doneHint : t.planner.leftoverHint}
           </p>
         </Sheet>
@@ -523,16 +566,17 @@ export function PlannerBoard({
   );
 }
 
+const toolClass =
+  "flex h-10 shrink-0 items-center gap-2 rounded-full border border-line-strong px-3.5 text-sm font-medium hover:bg-cream-200 disabled:opacity-50";
+
 const sheetActionClass =
-  "flex w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left text-[15px] font-medium text-ink-soft hover:bg-cream";
+  "flex min-h-[52px] w-full items-center gap-3 rounded-[14px] border border-line bg-surface px-4 text-left text-[15px] font-medium text-ink-soft hover:bg-cream-200";
 
 function ChipBody({ title, floating = false }: { title: string; floating?: boolean }) {
   return (
     <span
-      className={`flex items-center gap-1.5 whitespace-nowrap rounded-full border bg-surface py-2 pl-2 pr-3.5 text-sm font-medium text-ink-soft ${
-        floating
-          ? "border-terracotta-300 shadow-lg ring-2 ring-terracotta-200"
-          : "border-line shadow-sm"
+      className={`flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border bg-surface pl-2 pr-3.5 font-serif text-[15px] font-medium ${
+        floating ? "border-chef-300 shadow-lg ring-2 ring-chef-200" : "border-line-strong"
       }`}
     >
       <GripVertical className="h-4 w-4 text-faint" />
@@ -563,7 +607,8 @@ function DraggableRecipeChip({ recipe }: { recipe: Recipe }) {
 type DayCardProps = {
   dayOfWeek: number;
   name: string;
-  dateLabel: string;
+  shortName: string;
+  dayNumber: number;
   isToday: boolean;
   done: boolean;
   canToggleDone: boolean;
@@ -584,22 +629,41 @@ function WeekCost({ entries, costs }: { entries: PlannedEntry[]; costs: Record<s
   const week = mealsCost(entries, costs);
   if (week.priced === 0) return null;
   return (
-    <div className="mt-3 rounded-2xl bg-forest-50 px-4 py-3">
-      <p className="font-serif text-lg font-semibold text-forest">
-        {t.planner.weekCost(formatEuro(week.total, t.meta.intlLocale))}
-      </p>
-      <p className="mt-0.5 text-xs text-subtle">
-        {t.planner.weekCostHint}
-        {!week.complete && ` ${t.planner.costIncomplete}`}
-      </p>
-    </div>
+    <p className="mt-2.5 text-[15px] text-subtle" title={t.planner.weekCostHint}>
+      {t.planner.weekCostShort(formatEuro(week.total, t.meta.intlLocale))}
+      {!week.complete && ` · ${t.planner.costIncompleteShort}`}
+    </p>
+  );
+}
+
+function DoneToggle({ done, disabled, onToggle }: { done: boolean; disabled: boolean; onToggle: () => void }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      disabled={disabled}
+      aria-pressed={done}
+      title={done ? t.planner.reopenDay : t.planner.markDone}
+      aria-label={done ? t.planner.reopenDay : t.planner.markDone}
+      className="-my-2 flex h-11 w-11 items-center justify-center disabled:opacity-40"
+    >
+      <span
+        className={`flex h-7 w-7 items-center justify-center rounded-full ${
+          done ? "bg-faint text-cream" : "border-[1.5px] border-[#b8a898] text-faint hover:border-ember hover:text-ember"
+        }`}
+      >
+        <Check className="h-[15px] w-[15px]" strokeWidth={2.5} />
+      </span>
+    </button>
   );
 }
 
 function DayCard({
   dayOfWeek,
   name,
-  dateLabel,
+  shortName,
+  dayNumber,
   isToday,
   done,
   canToggleDone,
@@ -616,84 +680,93 @@ function DayCard({
 }: DayCardProps) {
   const t = useT();
   const day = mealsCost(entries, costs);
+  const titles = entries.map((e) => titleOf(e.recipeId)).join(" · ");
 
   return (
-    <div
-      className={`rounded-2xl border px-4 pb-2 pt-3 ${
-        done
-          ? "border-line bg-cream-200/60"
-          : `bg-surface shadow-[0_1px_3px_rgba(60,45,25,0.06)] ${isToday ? "border-forest ring-1 ring-forest" : "border-line"}`
-      }`}
-    >
-      <div className="flex items-center justify-between">
-        <div className="flex items-baseline gap-2">
-          <p className={`font-serif text-lg font-semibold ${done ? "text-muted" : "text-ink"}`}>{name}</p>
-          <p className="text-xs font-medium text-subtle">{dateLabel}</p>
-          {done ? (
-            <span className="self-center rounded-full bg-forest-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-forest">
-              {t.planner.done}
+    <>
+      {/* On a phone a done day folds into one quiet line. */}
+      {done && (
+        <div className="grid min-h-[54px] grid-cols-[52px_minmax(0,1fr)_44px] items-center border-t border-line px-1 text-faint lg:hidden">
+          <span className="text-[13px] font-semibold tracking-wide text-subtle">
+            {shortName}{" "}
+            <span className="font-serif text-[17px] font-medium tracking-normal">{dayNumber}</span>
+          </span>
+          <span className="truncate text-sm text-subtle">{titles || "—"}</span>
+          <span className="flex justify-end">
+            <DoneToggle done disabled={disabled} onToggle={onToggleDone} />
+          </span>
+        </div>
+      )}
+      <article
+        aria-label={name}
+        className={`grid grid-cols-[52px_minmax(0,1fr)] gap-2.5 px-1 py-4 lg:row-span-5 lg:grid-cols-1 lg:grid-rows-subgrid lg:gap-0 lg:min-w-0 lg:border-l lg:px-3 ${
+          done ? "hidden lg:grid lg:opacity-55" : ""
+        } ${
+          isToday
+            ? "my-2 rounded-[18px] border border-[#ebd9c7] bg-surface px-3 shadow-[0_2px_10px_rgba(71,14,2,0.05)] lg:my-0 lg:rounded-none lg:border-y-0 lg:border-r-0 lg:shadow-none"
+            : "border-t border-line lg:border-t-0"
+        }`}
+      >
+        <div className="flex flex-col items-start gap-0.5 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <span className={`block text-xs font-semibold tracking-[0.08em] ${isToday ? "text-ember" : "text-subtle"}`}>
+              {shortName}
             </span>
-          ) : (
-            isToday && (
-              <span className="self-center rounded-full bg-forest px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-cream">
+            <span className={`block font-serif text-[32px] font-medium leading-none lg:text-[28px] ${isToday ? "text-ember" : ""}`}>
+              {dayNumber}
+            </span>
+            {isToday && (
+              <span className="mt-1.5 inline-block rounded-full bg-ember px-2 py-0.5 text-[11px] font-semibold text-cream">
                 {t.planner.today}
               </span>
-            )
-          )}
+            )}
+          </div>
+          <span className="hidden lg:block">
+            {canToggleDone && <DoneToggle done={done} disabled={disabled} onToggle={onToggleDone} />}
+          </span>
         </div>
-        <div className="flex items-center gap-1">
-          {day.priced > 0 && (
-            <span className="text-xs font-semibold tabular-nums text-forest">
-              {t.planner.dayCost(formatEuro(day.total, t.meta.intlLocale))}
-            </span>
-          )}
-          {!done && (
-            <button
-              type="button"
-              onClick={onRandomize}
-              disabled={disabled}
-              title={t.planner.randomizeDay}
-              aria-label={t.planner.randomizeDay}
-              className="rounded-lg p-1.5 text-subtle hover:bg-cream-200 hover:text-ink-soft disabled:opacity-40"
-            >
-              <Dices className="h-4 w-4" />
-            </button>
-          )}
-          {canToggleDone && (
-            <button
-              type="button"
-              onClick={onToggleDone}
-              disabled={disabled}
-              aria-pressed={done}
-              title={done ? t.planner.reopenDay : t.planner.markDone}
-              aria-label={done ? t.planner.reopenDay : t.planner.markDone}
-              className={`rounded-lg p-1.5 disabled:opacity-40 ${
-                done ? "text-forest hover:bg-forest-50" : "text-subtle hover:bg-cream-200 hover:text-forest"
-              }`}
-            >
-              <CircleCheck className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      </div>
 
-      <div className="mt-1 divide-y divide-line">
-        {SLOTS.map((slot) => (
-          <SlotRow
-            key={slot}
-            dayOfWeek={dayOfWeek}
-            slot={slot}
-            entries={entries.filter((e) => e.slot === slot)}
-            titleOf={titleOf}
-            dragging={dragging}
-            locked={done}
-            onOpen={onOpen}
-            onRemove={onRemove}
-            onAdd={() => onAdd(slot)}
-          />
-        ))}
-      </div>
-    </div>
+        <div className="min-w-0 lg:contents">
+          <div className="flex h-6 items-center justify-between lg:mb-1 lg:mt-1">
+            <span className="whitespace-nowrap text-[13px] text-subtle">
+              {day.priced > 0 && t.planner.dayCost(formatEuro(day.total, t.meta.intlLocale))}
+            </span>
+            <span className="flex items-center">
+              {!done && (
+                <button
+                  type="button"
+                  onClick={onRandomize}
+                  disabled={disabled}
+                  title={t.planner.randomizeDay}
+                  aria-label={t.planner.randomizeDay}
+                  className="-my-2 flex h-11 w-11 items-center justify-center rounded-full text-faint hover:text-ember disabled:opacity-40 lg:h-9 lg:w-9"
+                >
+                  <Dices className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                </button>
+              )}
+              <span className="lg:hidden">
+                {canToggleDone && <DoneToggle done={done} disabled={disabled} onToggle={onToggleDone} />}
+              </span>
+            </span>
+          </div>
+
+          {SLOTS.map((slot) => (
+            <SlotRow
+              key={slot}
+              dayOfWeek={dayOfWeek}
+              slot={slot}
+              entries={entries.filter((e) => e.slot === slot)}
+              titleOf={titleOf}
+              dragging={dragging}
+              locked={done}
+              onOpen={onOpen}
+              onRemove={onRemove}
+              onAdd={() => onAdd(slot)}
+            />
+          ))}
+        </div>
+      </article>
+    </>
   );
 }
 
@@ -720,65 +793,49 @@ function SlotRow({ dayOfWeek, slot, entries, titleOf, dragging, locked, onOpen, 
   return (
     <div
       ref={setNodeRef}
-      className={`-mx-2 flex items-start gap-3 rounded-lg px-2 py-2 transition ${
-        isOver ? "bg-terracotta-50 ring-2 ring-terracotta-200" : ""
+      className={`-mx-1.5 grid grid-cols-[74px_minmax(0,1fr)] items-baseline gap-2 rounded-xl px-1.5 py-1.5 transition lg:block lg:min-h-[92px] lg:border-t lg:border-line lg:py-2.5 ${
+        isOver ? "bg-chef-50 ring-2 ring-chef-200" : ""
       }`}
     >
-      <p className="w-[4.5rem] shrink-0 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-subtle">
-        {t.planner.slots[slot]}
-      </p>
-      {entries.length === 0 ? (
-        dragging || locked ? (
-          <div
-            className={`flex min-h-8 flex-1 items-center rounded-lg text-sm ${
-              dragging && !locked ? "justify-center border border-dashed border-line-strong text-subtle" : "text-faint"
-            }`}
-          >
-            {dragging && !locked ? t.planner.dropHere : "—"}
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={onAdd}
-            aria-label={t.planner.addMealTo(t.planner.slots[slot])}
-            className="flex min-h-8 flex-1 items-center gap-1 rounded-lg px-1 text-sm font-medium text-faint hover:bg-cream-200 hover:text-forest"
-          >
-            <Plus className="h-4 w-4" />
-            {t.planner.addMeal}
-          </button>
-        )
-      ) : (
-        <ul className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          {entries.map((entry) => (
-            <PlannedChip
-              key={entry.id}
-              entry={entry}
-              title={titleOf(entry.recipeId)}
-              locked={locked}
-              onOpen={() => onOpen(entry.id)}
-              onRemove={() => onRemove(entry.id)}
-            />
+      <p className="text-[13px] text-subtle lg:mb-1 lg:text-xs lg:font-semibold">{t.planner.slots[slot]}</p>
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        {entries.map((entry) => (
+          <PlannedItem
+            key={entry.id}
+            entry={entry}
+            title={titleOf(entry.recipeId)}
+            locked={locked}
+            onOpen={() => onOpen(entry.id)}
+            onRemove={() => onRemove(entry.id)}
+          />
+        ))}
+        {!locked &&
+          (dragging ? (
+            entries.length === 0 && (
+              <span className="flex h-8 w-full items-center justify-center rounded-lg border border-dashed border-line-strong text-sm text-subtle">
+                {t.planner.dropHere}
+              </span>
+            )
+          ) : (
+            <button
+              type="button"
+              onClick={onAdd}
+              aria-label={t.planner.addMealTo(t.planner.slots[slot])}
+              className={`flex h-8 items-center gap-1.5 text-[15px] font-medium text-ember hover:text-ember-dark ${
+                entries.length > 0 ? "text-sm opacity-70 hover:opacity-100" : ""
+              }`}
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.25} />
+              {entries.length === 0 && t.planner.addMeal}
+            </button>
           ))}
-          {!locked && (
-            <li>
-              <button
-                type="button"
-                onClick={onAdd}
-                aria-label={t.planner.addMealTo(t.planner.slots[slot])}
-                title={t.planner.addMealTo(t.planner.slots[slot])}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-faint ring-1 ring-line hover:bg-cream-200 hover:text-forest"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
+        {locked && entries.length === 0 && <span className="text-sm text-faint">—</span>}
+      </div>
     </div>
   );
 }
 
-type PlannedChipProps = {
+type PlannedItemProps = {
   entry: PlannedEntry;
   title: string;
   locked: boolean;
@@ -786,7 +843,7 @@ type PlannedChipProps = {
   onRemove: () => void;
 };
 
-function PlannedChip({ entry, title, locked, onOpen, onRemove }: PlannedChipProps) {
+function PlannedItem({ entry, title, locked, onOpen, onRemove }: PlannedItemProps) {
   const t = useT();
   const saving = entry.id.startsWith("temp-");
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
@@ -796,15 +853,9 @@ function PlannedChip({ entry, title, locked, onOpen, onRemove }: PlannedChipProp
   });
 
   return (
-    <li
+    <div
       ref={setNodeRef}
-      className={`flex max-w-full items-center rounded-full text-sm font-medium ${
-        locked
-          ? "bg-cream text-muted ring-1 ring-line"
-          : entry.isLeftover
-            ? "border border-dashed border-line-strong bg-cream text-ink-soft"
-            : "bg-terracotta-50 text-terracotta-dark ring-1 ring-terracotta-200"
-      } ${isDragging ? "opacity-40" : ""} ${saving ? "opacity-60" : ""}`}
+      className={`group flex max-w-full items-baseline gap-1 ${isDragging ? "opacity-40" : ""} ${saving ? "opacity-60" : ""}`}
     >
       <button
         type="button"
@@ -812,12 +863,16 @@ function PlannedChip({ entry, title, locked, onOpen, onRemove }: PlannedChipProp
         {...listeners}
         onClick={onOpen}
         disabled={saving}
-        className={`flex min-w-0 touch-manipulation items-center gap-1 py-1.5 pl-3 text-left ${
-          locked ? "pr-3" : "cursor-grab pr-1 active:cursor-grabbing"
+        className={`min-w-0 touch-manipulation text-left font-serif text-lg font-medium leading-snug hover:text-ember lg:text-base ${
+          locked ? "" : "cursor-grab active:cursor-grabbing"
         }`}
       >
-        {entry.isLeftover && <Repeat className="h-3.5 w-3.5 shrink-0 text-subtle" aria-label={t.planner.leftovers} />}
-        <span className="truncate">{title}</span>
+        {title}
+        {entry.isLeftover && (
+          <span className="ml-2 inline-block rounded-md bg-cream-300 px-1.5 py-0.5 align-[2px] font-sans text-xs font-semibold text-subtle lg:ml-0 lg:mt-1 lg:block lg:w-fit">
+            {t.planner.leftoversTag}
+          </span>
+        )}
       </button>
       {!locked && (
         <button
@@ -825,11 +880,11 @@ function PlannedChip({ entry, title, locked, onOpen, onRemove }: PlannedChipProp
           onClick={onRemove}
           disabled={saving}
           aria-label={t.planner.removeFromDay}
-          className="mr-1 rounded-full p-0.5 hover:bg-terracotta-100 disabled:opacity-40"
+          className="flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full text-faint opacity-60 hover:bg-cream-200 hover:text-danger hover:opacity-100 disabled:opacity-30 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
         >
           <X className="h-3.5 w-3.5" />
         </button>
       )}
-    </li>
+    </div>
   );
 }

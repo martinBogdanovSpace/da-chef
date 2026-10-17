@@ -20,8 +20,8 @@ export default async function ExplorePage() {
   });
 
   return (
-    <div className="mx-auto max-w-lg px-4 pt-8">
-      <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">{t.sharing.exploreTitle}</h1>
+    <div className="mx-auto max-w-lg px-5 pt-7 md:max-w-2xl md:px-10 md:pt-10">
+      <h1 className="font-serif text-[38px] font-medium leading-tight tracking-tight text-ink">{t.sharing.exploreTitle}</h1>
       <p className="mt-1 text-sm text-muted">{t.sharing.exploreHint}</p>
       <ExploreList
         recipes={recipes.map((r) => ({

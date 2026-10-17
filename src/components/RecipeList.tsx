@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Clock, Heart, Search, Star, Timer, Users, X } from "lucide-react";
+import { Heart, Search, SlidersHorizontal, X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { formatEuro } from "@/lib/prices/pricing";
 import type { CategoryOption } from "@/lib/categories";
+import { Plate } from "@/components/Plate";
 
 export type RecipeListItem = {
   id: string;
@@ -27,37 +28,14 @@ type Sort = "newest" | "alpha" | "rating" | "leastRecent";
 
 const QUICK_MINUTES = 30;
 
-const TILE_TONES = [
-  "bg-forest text-cream",
-  "bg-terracotta-100 text-terracotta-dark",
-  "bg-forest-100 text-forest",
-  "bg-cream-200 text-ink-soft",
-];
-
-function toneFor(id: string) {
-  let hash = 0;
-  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return TILE_TONES[hash % TILE_TONES.length];
-}
-
 // Everything a search can match, lowercased once per recipe.
 function searchText(recipe: RecipeListItem) {
   return [recipe.title, recipe.description ?? "", ...recipe.ingredientNames].join("\n").toLocaleLowerCase();
 }
 
-function categoryChipClass(active: boolean) {
-  return `shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${
-    active
-      ? "border-forest bg-forest text-cream"
-      : "border-line-strong bg-surface text-ink-soft hover:bg-cream-200"
-  }`;
-}
-
-function toggleClass(active: boolean) {
-  return `flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
-    active
-      ? "border-terracotta bg-terracotta-50 text-terracotta-dark"
-      : "border-line bg-surface text-muted hover:bg-cream-200"
+function tabClass(active: boolean) {
+  return `-mb-px h-11 shrink-0 whitespace-nowrap border-b-2 text-[15px] transition ${
+    active ? "border-ember font-semibold text-ember" : "border-transparent text-ink-soft hover:text-ink"
   }`;
 }
 
@@ -119,156 +97,170 @@ export function RecipeList({ recipes, categories, initialCategory }: Props) {
     setQuickOnly(false);
   }
 
+  const categoryName = (recipe: RecipeListItem) =>
+    categories.find((c) => recipe.categoryIds.includes(c.id))?.name ?? null;
+  const favorites = recipes.filter((r) => r.favorite);
+
+  function meta(recipe: RecipeListItem) {
+    return [
+      categoryName(recipe),
+      recipe.totalTime > 0 ? t.recipes.totalTime(recipe.totalTime) : null,
+      recipe.costPerServing !== null
+        ? t.recipes.costPerServingShort(formatEuro(recipe.costPerServing, t.meta.intlLocale))
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+
   return (
     <>
-      <div className="relative mt-5">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
+      <div className="relative mt-6">
+        <Search
+          className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-faint"
+          strokeWidth={1.75}
+        />
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t.recipes.searchPlaceholder}
           aria-label={t.recipes.searchPlaceholder}
-          className="w-full rounded-full border border-line-strong bg-surface py-2.5 pl-10 pr-10 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15 [&::-webkit-search-cancel-button]:hidden"
+          className="h-[50px] w-full rounded-[14px] border border-line-strong bg-surface pl-12 pr-12 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15 [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery("")}
             aria-label={t.recipes.clearSearch}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-subtle hover:bg-cream-200 hover:text-ink"
+            className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-subtle hover:bg-cream-200 hover:text-ink"
           >
-            <X className="h-4 w-4" />
+            <X className="h-[18px] w-[18px]" />
           </button>
         )}
       </div>
 
-      {usedCategories.length > 0 && (
-        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-          <button
-            type="button"
-            onClick={() => setCategoryId(null)}
-            aria-pressed={categoryId === null}
-            className={categoryChipClass(categoryId === null)}
-          >
-            {t.recipes.allCategories}
-          </button>
-          {usedCategories.map((category) => (
-            <button
-              key={category.id}
-              type="button"
-              onClick={() => setCategoryId(categoryId === category.id ? null : category.id)}
-              aria-pressed={categoryId === category.id}
-              className={categoryChipClass(categoryId === category.id)}
-            >
-              {category.name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="mt-2 flex items-center gap-2">
+      <nav
+        aria-label={t.recipes.filtersLabel}
+        className="-mx-5 mt-4 flex gap-5 overflow-x-auto border-b border-line px-5 [scrollbar-width:none] md:mx-0 md:px-0"
+      >
+        <button type="button" onClick={clearFilters} aria-pressed={!filtering} className={tabClass(!filtering)}>
+          {t.recipes.allCategories}
+        </button>
         <button
           type="button"
           onClick={() => setFavoritesOnly((v) => !v)}
           aria-pressed={favoritesOnly}
-          className={toggleClass(favoritesOnly)}
+          className={tabClass(favoritesOnly)}
         >
-          <Heart className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} />
           {t.recipes.favorites}
         </button>
         <button
           type="button"
           onClick={() => setQuickOnly((v) => !v)}
           aria-pressed={quickOnly}
-          className={toggleClass(quickOnly)}
+          className={tabClass(quickOnly)}
         >
-          <Timer className="h-3.5 w-3.5" />
           {t.recipes.quick}
         </button>
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value as Sort)}
-          aria-label={t.recipes.sortLabel}
-          className="ml-auto min-w-0 rounded-lg border border-line bg-surface px-2 py-1 text-xs font-semibold text-ink-soft focus:border-forest focus:outline-none"
-        >
-          {(Object.keys(t.recipes.sortOptions) as Sort[]).map((key) => (
-            <option key={key} value={key}>
-              {t.recipes.sortOptions[key]}
-            </option>
-          ))}
-        </select>
-      </div>
+        {usedCategories.map((category) => (
+          <button
+            key={category.id}
+            type="button"
+            onClick={() => setCategoryId(categoryId === category.id ? null : category.id)}
+            aria-pressed={categoryId === category.id}
+            className={tabClass(categoryId === category.id)}
+          >
+            {category.name}
+          </button>
+        ))}
+      </nav>
 
-      {visible.length === 0 ? (
-        <div className="mt-12 flex flex-col items-center text-center">
-          <p className="max-w-xs text-sm text-muted">{t.recipes.noMatches}</p>
-          {filtering && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="mt-3 rounded-full border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-ink-soft hover:bg-cream-200"
-            >
-              {t.recipes.clearFilters}
-            </button>
-          )}
-        </div>
-      ) : (
-        <ul className="mt-3 space-y-3 pb-4">
-          {visible.map((recipe) => (
-            <li key={recipe.id}>
-              <Link
-                href={`/recipes/${recipe.id}`}
-                className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-3 pr-4 shadow-[0_1px_3px_rgba(60,45,25,0.06)] transition hover:border-line-strong active:scale-[0.99]"
-              >
-                <span
-                  className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-xl font-serif text-3xl font-semibold ${toneFor(recipe.id)}`}
-                >
-                  {recipe.title.trim().charAt(0).toUpperCase()}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5 font-serif text-lg font-semibold leading-snug text-ink">
-                    <span className="truncate">{recipe.title}</span>
-                    {recipe.favorite && (
-                      <Heart
-                        className="h-4 w-4 shrink-0 fill-terracotta text-terracotta"
-                        aria-label={t.recipes.favorites}
-                      />
-                    )}
-                  </p>
-                  {recipe.description && (
-                    <p className="mt-0.5 line-clamp-1 text-sm text-muted">{recipe.description}</p>
-                  )}
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-subtle">
-                    {recipe.rating !== null && (
-                      <span className="flex items-center gap-1 text-terracotta-dark">
-                        <Star className="h-3.5 w-3.5 fill-current" />
-                        {recipe.rating}
-                      </span>
-                    )}
-                    <span className="flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5" />
-                      {t.recipes.servings(recipe.servings)}
-                    </span>
-                    {recipe.costPerServing !== null && (
-                      <span className="text-forest">
-                        {t.recipes.costPerServingShort(formatEuro(recipe.costPerServing, t.meta.intlLocale))}
-                      </span>
-                    )}
-                    {recipe.totalTime > 0 && (
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        {t.recipes.totalTime(recipe.totalTime)}
-                      </span>
-                    )}
-                    <span>{t.recipes.counts(recipe.ingredientNames.length, recipe.stepCount)}</span>
-                  </div>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+      {!filtering && favorites.length > 0 && (
+        <section className="mt-7">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-[23px] font-medium">{t.recipes.favorites}</h2>
+            <span className="text-sm text-subtle">{favorites.length}</span>
+          </div>
+          <ul className="-mx-5 mt-4 flex gap-[18px] overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:px-0">
+            {favorites.map((recipe) => (
+              <li key={recipe.id} className="w-[132px] shrink-0">
+                <Link href={`/recipes/${recipe.id}`} className="group flex flex-col gap-2.5">
+                  <Plate id={recipe.id} title={recipe.title} size="lg" />
+                  <span className="font-serif text-[17px] font-medium leading-tight group-hover:text-ember">
+                    {recipe.title}
+                  </span>
+                  <span className="-mt-1 text-[13px] text-subtle">{meta(recipe)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
+
+      <section className="mt-8">
+        <div className="flex items-center justify-between">
+          <h2 className="font-serif text-[23px] font-medium">
+            {filtering ? t.recipes.results(visible.length) : t.recipes.allRecipes}
+          </h2>
+          <label className="flex h-11 shrink-0 items-center gap-1.5 text-sm text-ink-soft">
+            <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />
+            <span className="sr-only">{t.recipes.sortLabel}</span>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as Sort)}
+              className="cursor-pointer appearance-none bg-transparent pr-1 font-medium [field-sizing:content] focus:outline-none"
+            >
+              {(Object.keys(t.recipes.sortOptions) as Sort[]).map((key) => (
+                <option key={key} value={key}>
+                  {t.recipes.sortOptions[key]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {visible.length === 0 ? (
+          <div className="flex flex-col items-center py-14 text-center">
+            <span
+              aria-hidden="true"
+              className="h-[120px] w-[120px] rounded-full bg-[#fffbf5] shadow-[inset_0_0_0_10px_#f3e6d3,inset_0_0_0_11px_#e3d5c6]"
+            />
+            <h3 className="mt-6 font-serif text-2xl font-medium">
+              {query.trim() ? t.recipes.noMatchesFor(query.trim()) : t.recipes.noMatches}
+            </h3>
+            <p className="mt-2 max-w-xs text-[15px] leading-relaxed text-subtle">{t.recipes.noMatchesHint}</p>
+            {filtering && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-5 h-[46px] rounded-[14px] border border-line-strong px-5 text-[15px] font-medium hover:bg-cream-200"
+              >
+                {t.recipes.clearFilters}
+              </button>
+            )}
+          </div>
+        ) : (
+          <ul className="md:grid md:grid-cols-2 md:gap-x-10">
+            {visible.map((recipe) => (
+              <li key={recipe.id} className="border-t border-line">
+                <Link href={`/recipes/${recipe.id}`} className="group flex items-center gap-3.5 py-3">
+                  <Plate id={recipe.id} title={recipe.title} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="font-serif text-[19px] font-medium leading-snug group-hover:text-ember">
+                      {recipe.title}
+                    </span>
+                    <span className="text-[13px] text-subtle">{meta(recipe)}</span>
+                  </span>
+                  {recipe.favorite && (
+                    <Heart className="h-[18px] w-[18px] shrink-0 fill-chef text-chef" aria-label={t.recipes.favorites} />
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   );
 }

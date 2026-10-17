@@ -1,11 +1,9 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getDictionary } from "@/lib/i18n/server";
 import {
   addDays,
-  formatDayDate,
   formatWeekRange,
   parseWeekStartParam,
   weekStartParam,
@@ -67,40 +65,26 @@ export default async function PlannerPage({
   scheduleMatching(householdId, unmatched);
   const costs = Object.fromEntries(costMap);
 
-  const days = t.planner.days.map((name, dayOfWeek) => ({
-    dayOfWeek,
-    name,
-    dateLabel: formatDayDate(weekStart, dayOfWeek, locale),
-  }));
+  // "пн 12": the planner shows a short weekday over the day of the month.
+  const days = t.planner.days.map((name, dayOfWeek) => {
+    const date = addDays(weekStart, dayOfWeek);
+    return {
+      dayOfWeek,
+      name,
+      shortName: date.toLocaleDateString(locale, { weekday: "short", timeZone: "UTC" }).replace(".", "").toLocaleUpperCase(locale),
+      dayNumber: date.getUTCDate(),
+    };
+  });
 
   return (
-    <div className="mx-auto max-w-lg px-4 pt-8">
-      <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">{t.planner.title}</h1>
-
-      <div className="mt-3 flex items-center justify-between rounded-xl border border-line bg-surface p-1 shadow-sm">
-        <Link
-          href={`/planner?week=${prevWeek}`}
-          aria-label={t.planner.prevWeek}
-          className="rounded-lg p-2 text-muted hover:bg-cream-200"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <p className="text-sm font-semibold text-ink-soft">{formatWeekRange(weekStart, locale)}</p>
-        <Link
-          href={`/planner?week=${nextWeek}`}
-          aria-label={t.planner.nextWeek}
-          className="rounded-lg p-2 text-muted hover:bg-cream-200"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </Link>
-      </div>
-
+    <div className="mx-auto max-w-lg px-5 pt-7 md:max-w-6xl md:px-10 md:pt-10">
       {recipes.length === 0 ? (
-        <div className="mt-10 text-center">
-          <p className="text-sm text-muted">{t.planner.needRecipe}</p>
+        <div className="flex flex-col items-center py-16 text-center">
+          <h1 className="font-serif text-[34px] font-medium">{t.planner.title}</h1>
+          <p className="mt-3 max-w-xs text-[15px] leading-relaxed text-subtle">{t.planner.needRecipe}</p>
           <Link
             href="/recipes/new"
-            className="mt-4 inline-block rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-dark"
+            className="mt-6 flex h-[52px] items-center rounded-[14px] bg-ember px-6 text-base font-semibold text-cream hover:bg-ember-dark"
           >
             {t.planner.addRecipe}
           </Link>
@@ -109,6 +93,9 @@ export default async function PlannerPage({
         <PlannerBoard
           key={weekStartIso}
           weekStartIso={weekStartIso}
+          rangeLabel={formatWeekRange(weekStart, locale)}
+          prevHref={`/planner?week=${prevWeek}`}
+          nextHref={`/planner?week=${nextWeek}`}
           days={days}
           recipes={recipes.map((r) => ({
             id: r.id,

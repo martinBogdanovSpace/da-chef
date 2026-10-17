@@ -36,9 +36,9 @@ export function ShareRecipeButton({ id, title, isPublic }: { id: string; title: 
         onClick={() => setOpen(true)}
         aria-label={t.sharing.share}
         title={t.sharing.share}
-        className="flex items-center justify-center rounded-full border border-line-strong bg-surface p-2 text-ink-soft hover:bg-cream-200"
+        className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-cream-200 disabled:opacity-60"
       >
-        <Share2 className="h-4 w-4" />
+        <Share2 className="h-5 w-5" strokeWidth={1.75} />
       </button>
 
       {open && (
@@ -46,13 +46,13 @@ export function ShareRecipeButton({ id, title, isPublic }: { id: string; title: 
           {optimisticPublic ? (
             <>
               <p className="flex items-start gap-2 text-sm text-muted">
-                <Globe className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
+                <Globe className="mt-0.5 h-4 w-4 shrink-0 text-ember" />
                 {t.sharing.publicHint}
               </p>
               <button
                 type="button"
                 onClick={share}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-forest py-3 text-base font-semibold text-cream hover:bg-forest-dark"
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-ember py-3 text-base font-semibold text-cream hover:bg-ember-dark"
               >
                 {copied ? <Check className="h-5 w-5" /> : <Share2 className="h-5 w-5" />}
                 {copied ? t.sharing.copied : t.sharing.shareLink}
@@ -77,7 +77,7 @@ export function ShareRecipeButton({ id, title, isPublic }: { id: string; title: 
                 type="button"
                 disabled={isPending}
                 onClick={() => change(true)}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-forest py-3 text-base font-semibold text-cream hover:bg-forest-dark disabled:opacity-50"
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-ember py-3 text-base font-semibold text-cream hover:bg-ember-dark disabled:opacity-50"
               >
                 <Globe className="h-5 w-5" />
                 {t.sharing.makePublic}

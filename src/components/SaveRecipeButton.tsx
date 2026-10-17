@@ -15,7 +15,7 @@ export function SaveRecipeButton({ id }: { id: string }) {
       type="button"
       disabled={isPending}
       onClick={() => startTransition(() => saveRecipeToMine(id))}
-      className="flex w-full items-center justify-center gap-2 rounded-xl bg-forest py-3 text-base font-semibold text-cream hover:bg-forest-dark disabled:opacity-60"
+      className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-ember text-base font-semibold text-cream hover:bg-ember-dark disabled:opacity-60"
     >
       <BookmarkPlus className="h-5 w-5" />
       {isPending ? t.sharing.saving : t.sharing.saveToMine}

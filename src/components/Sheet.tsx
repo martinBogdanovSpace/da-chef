@@ -28,7 +28,7 @@ export function Sheet({ title, subtitle, onClose, children, fixedHeight = false 
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-ink/45 sm:items-center"
       onClick={onClose}
     >
       <div
@@ -36,20 +36,20 @@ export function Sheet({ title, subtitle, onClose, children, fixedHeight = false 
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className={`flex w-full max-w-lg flex-col rounded-t-3xl bg-surface shadow-2xl sm:rounded-3xl ${
+        className={`flex w-full max-w-lg flex-col rounded-t-[26px] bg-cream shadow-2xl sm:rounded-[26px] ${
           fixedHeight ? "h-[85dvh]" : "max-h-[85dvh]"
         }`}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-line px-5 pb-3 pt-4">
           <div className="min-w-0">
-            <p className="font-serif text-lg font-semibold leading-snug text-ink">{title}</p>
-            {subtitle && <p className="mt-0.5 text-xs text-subtle">{subtitle}</p>}
+            <p className="font-serif text-[22px] font-medium leading-snug text-ink">{title}</p>
+            {subtitle && <p className="mt-0.5 text-sm text-subtle">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t.planner.close}
-            className="rounded-lg p-1.5 text-subtle hover:bg-cream-200"
+            className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-subtle hover:bg-cream-200"
           >
             <X className="h-5 w-5" />
           </button>

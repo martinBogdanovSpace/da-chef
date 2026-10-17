@@ -41,7 +41,6 @@ export default async function ShoppingListPage({
       select: { name: true },
     }),
   ]);
-  const remaining = items.filter((i) => !i.checked).length;
 
   // Store prices per item; names without a match are matched in the background.
   const matches = await loadMatches(householdId, items.map((i) => i.name));
@@ -84,64 +83,30 @@ export default async function ShoppingListPage({
   const skipped = [...new Set(planned.map((i) => itemKey(i.name)).filter((key) => pantryKeys.has(key)))];
 
   return (
-    <div className="mx-auto max-w-lg px-4 pt-8">
+    <div className="mx-auto max-w-lg px-5 pt-7 md:max-w-2xl md:px-10 md:pt-10">
       <LiveRefresh />
-      <div className="flex items-baseline justify-between">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">{t.shopping.title}</h1>
-        {items.length > 0 && (
-          <p className="shrink-0 text-sm font-medium text-muted">
-            {t.shopping.remaining(remaining, items.length)}
-          </p>
-        )}
-      </div>
-
-      <div className="mt-3 flex items-center justify-between rounded-xl border border-line bg-surface p-1 shadow-sm">
-        <Link
-          href={`/shopping-list?week=${prevWeek}`}
-          aria-label={t.planner.prevWeek}
-          className="rounded-lg p-2 text-muted hover:bg-cream-200"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <p className="text-sm font-semibold text-ink-soft">{rangeLabel}</p>
-        <Link
-          href={`/shopping-list?week=${nextWeek}`}
-          aria-label={t.planner.nextWeek}
-          className="rounded-lg p-2 text-muted hover:bg-cream-200"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </Link>
-      </div>
-
-      <div className="mt-4 flex gap-2">
-        <form action={generateShoppingList.bind(null, weekStartIso)} className="flex-1">
-          <PendingButton
-            pendingLabel={t.shopping.generating}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-forest py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-forest-dark"
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-4xl font-medium leading-tight tracking-tight">{t.nav.shopping}</h1>
+          <p className="mt-1 text-sm text-subtle">{rangeLabel}</p>
+        </div>
+        <div className="-mr-2.5 mt-1 flex shrink-0">
+          <Link
+            href={`/shopping-list?week=${prevWeek}`}
+            aria-label={t.planner.prevWeek}
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-cream-200"
           >
-            <RefreshCw className="h-4 w-4" />
-            {t.shopping.generate}
-          </PendingButton>
-        </form>
-        {items.length > 0 && (
-          <form action={clearShoppingList.bind(null, weekStartIso)}>
-            <button
-              type="submit"
-              className="rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-sm font-medium text-ink-soft hover:bg-cream"
-            >
-              {t.shopping.clear}
-            </button>
-          </form>
-        )}
-      </div>
-
-      {skipped.length > 0 && items.length > 0 && (
-        <p className="mt-2 text-xs text-subtle">{t.shopping.skipped(skipped.join(", "))}</p>
-      )}
-
-      <div className="mt-4">
-        <AddShoppingItemForm weekStartIso={weekStartIso} />
-      </div>
+            <ChevronLeft className="h-[22px] w-[22px]" strokeWidth={1.75} />
+          </Link>
+          <Link
+            href={`/shopping-list?week=${nextWeek}`}
+            aria-label={t.planner.nextWeek}
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-cream-200"
+          >
+            <ChevronRight className="h-[22px] w-[22px]" strokeWidth={1.75} />
+          </Link>
+        </div>
+      </header>
 
       <ShoppingList
         items={items}
@@ -149,6 +114,36 @@ export default async function ShoppingListPage({
         rangeLabel={rangeLabel}
         prices={prices}
         priceDateLabel={priceDateLabel}
+        actions={
+          <form key="generate" action={generateShoppingList.bind(null, weekStartIso)} className="shrink-0">
+            <PendingButton
+              pendingLabel={t.shopping.generating}
+              className={
+                items.length === 0
+                  ? "flex h-10 items-center gap-2 rounded-full bg-ember px-4 text-sm font-semibold text-cream hover:bg-ember-dark"
+                  : "flex h-10 items-center gap-2 rounded-full border border-line-strong px-3.5 text-sm font-medium hover:bg-cream-200"
+              }
+            >
+              <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+              {t.shopping.generate}
+            </PendingButton>
+          </form>
+        }
+        notes={
+          skipped.length > 0 &&
+          items.length > 0 && <p key="skipped" className="mt-2.5 text-xs text-subtle">{t.shopping.skipped(skipped.join(", "))}</p>
+        }
+        addForm={<AddShoppingItemForm key="add" weekStartIso={weekStartIso} />}
+        footer={
+          <form key="clear" action={clearShoppingList.bind(null, weekStartIso)} className="mt-8 border-t border-line pt-4">
+            <button
+              type="submit"
+              className="flex h-11 items-center gap-2 text-[15px] font-medium text-danger hover:underline"
+            >
+              {t.shopping.clear}
+            </button>
+          </form>
+        }
       />
     </div>
   );

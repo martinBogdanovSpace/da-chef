@@ -126,7 +126,10 @@ export function RecipeChat({ context, categories, onUseRecipe, recipes = [] }: P
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-24 right-4 z-30 flex items-center gap-2 rounded-full bg-terracotta py-3 pl-4 pr-5 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(142,53,34,0.35)] hover:bg-terracotta-dark"
+        className={`fixed right-4 z-30 flex items-center gap-2 rounded-full bg-ember py-3 pl-4 pr-5 text-sm font-semibold text-cream shadow-[0_6px_20px_rgba(160,48,26,0.3)] hover:bg-ember-dark md:right-8 ${
+          // Above the recipe form's save bar; elsewhere above the tab bar.
+          context.type === "draft" ? "bottom-32 md:bottom-28" : "bottom-24 md:bottom-8"
+        }`}
       >
         <MessageCircle className="h-5 w-5" />
         {copy.open}
@@ -137,7 +140,7 @@ export function RecipeChat({ context, categories, onUseRecipe, recipes = [] }: P
           <div className="flex h-[85vh] w-full max-w-lg flex-col rounded-t-3xl bg-surface shadow-2xl sm:h-[70vh] sm:rounded-3xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-forest text-white">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-ember text-cream">
                   <ChefHat className="h-4 w-4" />
                 </span>
                 <div>
@@ -164,7 +167,7 @@ export function RecipeChat({ context, categories, onUseRecipe, recipes = [] }: P
                       key={s}
                       type="button"
                       onClick={() => send(s)}
-                      className="block w-full rounded-xl border border-line bg-cream px-3 py-2 text-left text-sm text-ink-soft hover:border-terracotta-300 hover:bg-terracotta-50"
+                      className="block w-full rounded-xl border border-line bg-cream px-3 py-2 text-left text-sm text-ink-soft hover:border-chef-300 hover:bg-chef-50"
                     >
                       {s}
                     </button>
@@ -172,7 +175,7 @@ export function RecipeChat({ context, categories, onUseRecipe, recipes = [] }: P
                   <button
                     type="button"
                     onClick={() => prefill(copy.prefill)}
-                    className="block w-full rounded-xl border border-dashed border-terracotta-300 bg-terracotta-50 px-3 py-2 text-left text-sm text-terracotta-dark hover:bg-terracotta-100"
+                    className="block w-full rounded-xl border border-dashed border-chef-300 bg-chef-50 px-3 py-2 text-left text-sm text-chef-dark hover:bg-chef-100"
                   >
                     {copy.prefill.trimEnd()} …
                   </button>
@@ -194,7 +197,7 @@ export function RecipeChat({ context, categories, onUseRecipe, recipes = [] }: P
                   <div key={i} className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}>
                     <div
                       className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
-                        isUser ? "rounded-br-md bg-forest text-white" : "rounded-bl-md bg-cream-200 text-ink-soft"
+                        isUser ? "rounded-br-md bg-ember text-cream" : "rounded-bl-md bg-cream-200 text-ink-soft"
                       }`}
                     >
                       {text || <span className="text-subtle">{t.chat.thinking}</span>}
@@ -208,7 +211,7 @@ export function RecipeChat({ context, categories, onUseRecipe, recipes = [] }: P
                             <Link
                               key={r.id}
                               href={`/recipes/${r.id}`}
-                              className="flex items-center gap-1.5 rounded-full border border-forest-100 bg-forest-50 px-3 py-1.5 text-sm font-medium text-forest hover:bg-forest-100"
+                              className="flex items-center gap-1.5 rounded-full border border-ember-100 bg-ember-50 px-3 py-1.5 text-sm font-medium text-ember hover:bg-ember-100"
                             >
                               <BookOpen className="h-3.5 w-3.5" />
                               {r.title}
@@ -219,8 +222,8 @@ export function RecipeChat({ context, categories, onUseRecipe, recipes = [] }: P
                     )}
 
                     {recipe && (
-                      <div className="mt-2 w-[85%] rounded-2xl border border-terracotta-200 bg-terracotta-50 p-3">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-terracotta-dark">
+                      <div className="mt-2 w-[85%] rounded-2xl border border-chef-200 bg-chef-50 p-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-chef-dark">
                           {t.chat.recipeReady}
                         </p>
                         <p className="mt-0.5 text-sm font-semibold text-ink">{recipe.title}</p>
@@ -234,7 +237,7 @@ export function RecipeChat({ context, categories, onUseRecipe, recipes = [] }: P
                               onClick={() => {
                                 if (onUseRecipe(recipe)) setOpen(false);
                               }}
-                              className="flex items-center gap-1.5 rounded-xl bg-forest px-3 py-2 text-sm font-semibold text-white hover:bg-forest-dark"
+                              className="flex items-center gap-1.5 rounded-xl bg-ember px-3 py-2 text-sm font-semibold text-cream hover:bg-ember-dark"
                             >
                               <ClipboardList className="h-4 w-4" />
                               {t.chat.fillForm}
@@ -244,7 +247,7 @@ export function RecipeChat({ context, categories, onUseRecipe, recipes = [] }: P
                             type="button"
                             disabled={savingIndex !== null}
                             onClick={() => saveAsNew(recipe, i)}
-                            className="flex items-center gap-1.5 rounded-xl border border-terracotta-300 bg-surface px-3 py-2 text-sm font-semibold text-terracotta-dark hover:bg-terracotta-100 disabled:opacity-60"
+                            className="flex items-center gap-1.5 rounded-xl border border-chef-300 bg-surface px-3 py-2 text-sm font-semibold text-chef-dark hover:bg-chef-100 disabled:opacity-60"
                           >
                             <BookmarkPlus className="h-4 w-4" />
                             {savingIndex === i ? t.chat.savingRecipe : t.chat.saveAsNew}
@@ -273,13 +276,13 @@ export function RecipeChat({ context, categories, onUseRecipe, recipes = [] }: P
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={t.chat.placeholder}
                 maxLength={2000}
-                className="min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15"
+                className="min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15"
               />
               <button
                 type="submit"
                 disabled={streaming || !input.trim()}
                 aria-label={t.chat.send}
-                className="flex items-center justify-center rounded-xl bg-forest px-3.5 text-white hover:bg-forest-dark disabled:opacity-50"
+                className="flex items-center justify-center rounded-xl bg-ember px-3.5 text-cream hover:bg-ember-dark disabled:opacity-50"
               >
                 <Send className="h-5 w-5" />
               </button>

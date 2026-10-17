@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Lora } from "next/font/google";
+import { Geist_Mono, Literata, Onest } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Onest for everything you read and tap; Literata for titles and recipe names.
+const onest = Onest({
+  variable: "--font-onest",
   subsets: ["latin", "cyrillic"],
 });
 
@@ -14,9 +15,11 @@ const geistMono = Geist_Mono({
   subsets: ["latin", "cyrillic"],
 });
 
-const lora = Lora({
-  variable: "--font-lora",
+const literata = Literata({
+  variable: "--font-literata",
   subsets: ["latin", "cyrillic"],
+  style: ["normal", "italic"],
+  axes: ["opsz"],
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -36,7 +39,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang={locale}
-      className={`${geistSans.variable} ${geistMono.variable} ${lora.variable} h-full antialiased`}
+      className={`${onest.variable} ${geistMono.variable} ${literata.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-cream font-sans text-ink antialiased">
         <Providers locale={locale}>{children}</Providers>

@@ -34,7 +34,7 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-5 w-5 shrink-0 accent-forest"
+        className="h-5 w-5 shrink-0 accent-ember"
       />
       {label}
     </label>
@@ -42,7 +42,7 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
 }
 
 const selectClass =
-  "min-w-0 max-w-[55%] rounded-lg border border-line-strong bg-surface px-2 py-1.5 font-medium text-ink-soft focus:border-forest focus:outline-none";
+  "min-w-0 max-w-[55%] rounded-lg border border-line-strong bg-surface px-2 py-1.5 font-medium text-ink-soft focus:border-ember focus:outline-none";
 
 export function RandomMenuSheet({ options, categories, onChange, onFill, onPlanAi, onClose }: RandomMenuProps) {
   const t = useT();
@@ -79,7 +79,7 @@ export function RandomMenuSheet({ options, categories, onChange, onFill, onPlanA
               aria-pressed={active}
               className={`flex-1 rounded-xl border py-2 text-sm font-semibold transition ${
                 active
-                  ? "border-forest bg-forest text-cream"
+                  ? "border-ember bg-ember text-cream"
                   : "border-line-strong bg-surface text-ink-soft hover:bg-cream-200"
               }`}
             >
@@ -143,7 +143,7 @@ export function RandomMenuSheet({ options, categories, onChange, onFill, onPlanA
       <button
         type="button"
         onClick={onFill}
-        className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-forest py-3 text-base font-semibold text-cream hover:bg-forest-dark"
+        className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-ember py-3 text-base font-semibold text-cream hover:bg-ember-dark"
       >
         <Shuffle className="h-4 w-4" />
         {t.planner.fillWeek}
@@ -158,7 +158,7 @@ export function RandomMenuSheet({ options, categories, onChange, onFill, onPlanA
           maxLength={500}
           placeholder={t.planner.aiPlaceholder}
           aria-label={t.planner.aiTitle}
-          className="mt-2 w-full rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15"
+          className="mt-2 w-full rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15"
         />
         <p className="mt-1 text-xs text-subtle">{t.planner.aiHint}</p>
         <button
@@ -170,12 +170,12 @@ export function RandomMenuSheet({ options, categories, onChange, onFill, onPlanA
               setAiError(await onPlanAi(wish));
             })
           }
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-forest py-3 text-base font-semibold text-forest hover:bg-forest-50 disabled:opacity-60"
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-ember py-3 text-base font-semibold text-ember hover:bg-ember-50 disabled:opacity-60"
         >
           {planning ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
           {planning ? t.planner.aiPlanning : t.planner.aiPlan}
         </button>
-        {aiError && <p className="mt-2 text-sm font-medium text-terracotta-dark">{aiError}</p>}
+        {aiError && <p className="mt-2 text-sm font-medium text-chef-dark">{aiError}</p>}
       </div>
     </Sheet>
   );
@@ -222,7 +222,7 @@ export function WeekMenuSheet({ weekStartIso, hasEntries, templates, onEntries, 
           onClick={() => replaceWeek(() => copyPreviousWeek(weekStartIso))}
           className={actionClass}
         >
-          <Copy className="h-5 w-5 text-forest" />
+          <Copy className="h-5 w-5 text-ember" />
           {t.planner.copyLastWeek}
         </button>
         <button
@@ -232,7 +232,7 @@ export function WeekMenuSheet({ weekStartIso, hasEntries, templates, onEntries, 
             if (!confirm(t.planner.confirmClearWeek)) return;
             run(async () => onEntries(await clearWeek(weekStartIso)));
           }}
-          className={`${actionClass} text-terracotta-dark`}
+          className={`${actionClass} text-chef-dark`}
         >
           <Eraser className="h-5 w-5" />
           {t.planner.clearWeek}
@@ -254,7 +254,7 @@ export function WeekMenuSheet({ weekStartIso, hasEntries, templates, onEntries, 
                 type="button"
                 disabled={isPending}
                 onClick={() => replaceWeek(() => applyWeekTemplate(template.id, weekStartIso))}
-                className="rounded-full bg-forest px-3 py-1.5 text-sm font-semibold text-cream hover:bg-forest-dark disabled:opacity-50"
+                className="rounded-full bg-ember px-3 py-1.5 text-sm font-semibold text-cream hover:bg-ember-dark disabled:opacity-50"
               >
                 {t.planner.applyTemplate}
               </button>
@@ -266,7 +266,7 @@ export function WeekMenuSheet({ weekStartIso, hasEntries, templates, onEntries, 
                   run(() => deleteWeekTemplate(template.id));
                 }}
                 aria-label={t.planner.deleteTemplate}
-                className="rounded-full p-2 text-terracotta-dark hover:bg-terracotta-50 disabled:opacity-50"
+                className="rounded-full p-2 text-chef-dark hover:bg-chef-50 disabled:opacity-50"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -293,14 +293,14 @@ export function WeekMenuSheet({ weekStartIso, hasEntries, templates, onEntries, 
             maxLength={60}
             placeholder={t.planner.templateNamePlaceholder}
             aria-label={t.planner.templateNamePlaceholder}
-            className="min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15"
+            className="min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15"
           />
           <button
             type="submit"
             disabled={isPending || !name.trim()}
             aria-label={t.planner.saveTemplate}
             title={t.planner.saveTemplate}
-            className="flex shrink-0 items-center gap-1.5 rounded-xl bg-forest px-3 text-sm font-semibold text-cream hover:bg-forest-dark disabled:opacity-50"
+            className="flex shrink-0 items-center gap-1.5 rounded-xl bg-ember px-3 text-sm font-semibold text-cream hover:bg-ember-dark disabled:opacity-50"
           >
             <CalendarPlus className="h-4 w-4" />
             {t.planner.saveTemplate}

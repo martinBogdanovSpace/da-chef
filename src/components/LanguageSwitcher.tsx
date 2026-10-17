@@ -18,7 +18,7 @@ export function LanguageSwitcher() {
           disabled={isPending}
           onClick={() => startTransition(() => setLanguage(code))}
           className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-            current === code ? "bg-forest text-white" : "text-muted hover:bg-cream-200"
+            current === code ? "bg-ember text-cream" : "text-muted hover:bg-cream-200"
           }`}
         >
           {label}

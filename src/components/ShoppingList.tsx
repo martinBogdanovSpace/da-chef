@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { Archive, Check, Plus, Share2, Trash2, X } from "lucide-react";
+import { Archive, Check, ChevronDown, Plus, Share2, ShoppingCart, Trash2, X } from "lucide-react";
 import {
   addPantryItem,
   deleteShoppingListItem,
@@ -33,11 +33,26 @@ type Props = {
   rangeLabel: string;
   prices: Record<string, ItemPrice>;
   priceDateLabel: string | null;
+  // Server-rendered pieces placed inside the list: the generate button, notes, the add form, clearing.
+  actions?: React.ReactNode;
+  notes?: React.ReactNode;
+  addForm?: React.ReactNode;
+  footer?: React.ReactNode;
 };
 
 type Change = { type: "toggle"; id: string; checked: boolean } | { type: "remove"; id: string };
 
-export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel }: Props) {
+export function ShoppingList({
+  items,
+  pantry,
+  rangeLabel,
+  prices,
+  priceDateLabel,
+  actions,
+  notes,
+  addForm,
+  footer,
+}: Props) {
   const t = useT();
   const locale = t.meta.intlLocale;
   const [, startTransition] = useTransition();
@@ -50,6 +65,7 @@ export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel
   const [openItemId, setOpenItemId] = useState<string | null>(null);
   const [pantryOpen, setPantryOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const openItem = optimisticItems.find((i) => i.id === openItemId) ?? null;
 
   const label = (item: ShoppingItem) =>
@@ -94,41 +110,67 @@ export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel
     }
   }
 
+  const total = optimisticItems.length;
+  const progress = total > 0 ? Math.round((inCart.length / total) * 100) : 0;
+
   return (
     <>
-      <div className="mt-4 flex gap-2">
-        <button
-          type="button"
-          onClick={share}
-          disabled={toBuy.length === 0}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-surface py-2 text-sm font-semibold text-ink-soft hover:bg-cream disabled:opacity-50"
-        >
-          {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
+      {total > 0 && (
+        <>
+          <p aria-live="polite" className="mt-3 flex justify-between text-sm text-subtle">
+            <span>
+              <strong className="font-semibold text-ink">{t.shopping.remainingShort(toBuy.length, total)}</strong>{" "}
+              {t.shopping.left}
+            </span>
+          </p>
+          <div
+            role="progressbar"
+            aria-label={t.shopping.inCart}
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={inCart.length}
+            className="mt-2 h-2 overflow-hidden rounded-full bg-line"
+          >
+            <div className="h-full rounded-full bg-chef transition-[width]" style={{ width: `${progress}%` }} />
+          </div>
+        </>
+      )}
+
+      <ListTotalsCard prices={toBuy.map((item) => prices[item.id])} priceDateLabel={priceDateLabel} />
+
+      <div className="-mx-5 mt-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:px-0">
+        {actions}
+        <button type="button" onClick={() => setPantryOpen(true)} className={pillClass}>
+          <Archive className="h-4 w-4" strokeWidth={1.75} />
+          {t.shopping.pantry}
+          {pantry.length > 0 && <span className="text-subtle">{pantry.length}</span>}
+        </button>
+        <button type="button" onClick={share} disabled={toBuy.length === 0} className={pillClass}>
+          {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" strokeWidth={1.75} />}
           {copied ? t.shopping.copied : t.shopping.share}
         </button>
-        <button
-          type="button"
-          onClick={() => setPantryOpen(true)}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-surface py-2 text-sm font-semibold text-ink-soft hover:bg-cream"
-        >
-          <Archive className="h-4 w-4" />
-          {t.shopping.pantry}
-          {pantry.length > 0 && <span className="text-subtle">({pantry.length})</span>}
-        </button>
       </div>
+      {notes}
 
-      <ListTotalsCard prices={toBuy.map((item) => prices[item.id])} />
+      <div className="mt-5">{addForm}</div>
 
-      {optimisticItems.length === 0 ? (
-        <p className="mt-10 text-center text-sm text-muted">{t.shopping.empty}</p>
+      {total === 0 ? (
+        <div className="flex flex-col items-center py-14 text-center">
+          <span className="flex h-[120px] w-[120px] items-center justify-center rounded-full bg-[#f3e6d3] text-ember shadow-[inset_0_0_0_10px_#fffbf5,inset_0_0_0_11px_#e3d5c6]">
+            <ShoppingCart className="h-10 w-10" strokeWidth={1.75} />
+          </span>
+          <h2 className="mt-6 font-serif text-[26px] font-medium">{t.shopping.emptyTitle}</h2>
+          <p className="mt-2.5 max-w-xs text-[15px] leading-relaxed text-subtle">{t.shopping.empty}</p>
+        </div>
       ) : (
-        <div className="mt-5 space-y-5 pb-4">
+        <div className="pb-4">
           {groups.map((group) => (
-            <section key={group.section}>
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-forest">
+            <section key={group.section} className="mt-6">
+              <h2 className="flex items-baseline gap-2 font-serif text-xl font-medium">
                 {sectionName(group.section)}
+                <span className="font-sans text-[13px] font-medium text-subtle">{group.items.length}</span>
               </h2>
-              <ul className="mt-2 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+              <ul className="mt-1">
                 {group.items.map((item) => (
                   <ItemRow
                     key={item.id}
@@ -143,22 +185,37 @@ export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel
             </section>
           ))}
           {inCart.length > 0 && (
-            <section>
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-subtle">{t.shopping.inCart}</h2>
-              <ul className="mt-2 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-cream-200/60">
-                {inCart.map((item) => (
-                  <ItemRow
-                    key={item.id}
-                    item={item}
-                    quantityLabel={label(item)}
-                    onToggle={() => toggle(item)}
-                    onOpen={() => setOpenItemId(item.id)}
-                  />
-                ))}
-              </ul>
+            <section className="mt-6 rounded-2xl bg-cream-200">
+              <button
+                type="button"
+                aria-expanded={cartOpen}
+                onClick={() => setCartOpen((open) => !open)}
+                className="flex h-14 w-full items-center justify-between px-4 text-[15px] font-semibold text-ink-soft"
+              >
+                <span className="flex items-center gap-2.5">
+                  <span className="flex h-[26px] w-[26px] items-center justify-center rounded-lg bg-ember text-cream">
+                    <Check className="h-[15px] w-[15px]" strokeWidth={2.75} />
+                  </span>
+                  {t.shopping.inCart} · {inCart.length}
+                </span>
+                <ChevronDown className={`h-5 w-5 text-subtle transition ${cartOpen ? "rotate-180" : ""}`} />
+              </button>
+              {cartOpen && (
+                <ul className="px-4 pb-2">
+                  {inCart.map((item) => (
+                    <ItemRow
+                      key={item.id}
+                      item={item}
+                      quantityLabel={label(item)}
+                      onToggle={() => toggle(item)}
+                      onOpen={() => setOpenItemId(item.id)}
+                    />
+                  ))}
+                </ul>
+              )}
             </section>
           )}
-          {priceDateLabel && <p className="text-xs text-faint">{t.shopping.prices.source(priceDateLabel)}</p>}
+          {footer}
         </div>
       )}
 
@@ -169,7 +226,7 @@ export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel
           onClose={() => setOpenItemId(null)}
         >
           <StoreOffers itemName={openItem.name} price={prices[openItem.id]} />
-          <p className="text-xs font-semibold uppercase tracking-wide text-subtle">{t.shopping.section}</p>
+          <p className="text-[13px] font-semibold text-subtle">{t.shopping.section}</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {STORE_SECTIONS.map((section) => {
               const active = openItem.section === section;
@@ -181,10 +238,10 @@ export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel
                     setOpenItemId(null);
                     if (!active) startTransition(() => setItemSection(openItem.id, section));
                   }}
-                  className={`rounded-xl border px-3 py-2 text-left text-sm font-medium ${
+                  className={`min-h-11 rounded-xl border px-3 py-2 text-left text-sm font-medium ${
                     active
-                      ? "border-forest bg-forest text-cream"
-                      : "border-line bg-surface text-ink-soft hover:bg-cream"
+                      ? "border-ember bg-ember-50 text-ember"
+                      : "border-line bg-surface text-ink-soft hover:bg-cream-200"
                   }`}
                 >
                   {t.shopping.sections[section]}
@@ -196,18 +253,18 @@ export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel
             <button
               type="button"
               onClick={() => remove(openItem.id, moveItemToPantry)}
-              className="flex w-full items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left hover:bg-cream"
+              className="flex w-full items-start gap-3 rounded-[14px] border border-line bg-surface px-4 py-3 text-left hover:bg-cream-200"
             >
-              <Archive className="mt-0.5 h-5 w-5 shrink-0 text-forest" />
+              <Archive className="mt-0.5 h-5 w-5 shrink-0 text-ember" />
               <span>
                 <span className="block text-[15px] font-medium text-ink-soft">{t.shopping.moveToPantry}</span>
-                <span className="block text-xs text-subtle">{t.shopping.moveToPantryHint}</span>
+                <span className="block text-sm text-subtle">{t.shopping.moveToPantryHint}</span>
               </span>
             </button>
             <button
               type="button"
               onClick={() => remove(openItem.id, deleteShoppingListItem)}
-              className="flex w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left text-[15px] font-medium text-terracotta-dark hover:bg-cream"
+              className="flex min-h-[52px] w-full items-center gap-3 rounded-[14px] border border-line bg-surface px-4 text-left text-[15px] font-medium text-danger hover:bg-cream-200"
             >
               <Trash2 className="h-5 w-5" />
               {t.shopping.removeItem}
@@ -221,6 +278,9 @@ export function ShoppingList({ items, pantry, rangeLabel, prices, priceDateLabel
   );
 }
 
+const pillClass =
+  "flex h-10 shrink-0 items-center gap-2 rounded-full border border-line-strong px-3.5 text-sm font-medium hover:bg-cream-200 disabled:opacity-50";
+
 type ItemRowProps = {
   item: ShoppingItem;
   price?: ItemPrice;
@@ -229,30 +289,35 @@ type ItemRowProps = {
   onOpen: () => void;
 };
 
+// A square tick box (the whole left edge is the target) and the item, which opens its details.
 function ItemRow({ item, price, quantityLabel, onToggle, onOpen }: ItemRowProps) {
   return (
-    <li className="flex items-center gap-3 px-4">
-      <input
-        type="checkbox"
-        checked={item.checked}
-        onChange={onToggle}
-        aria-label={item.name}
-        className="h-5 w-5 shrink-0 cursor-pointer rounded accent-forest"
-      />
+    <li className="flex min-h-[54px] items-center border-t border-line first:border-t-0">
+      <label className="flex h-[54px] w-11 shrink-0 cursor-pointer items-center">
+        <input type="checkbox" checked={item.checked} onChange={onToggle} aria-label={item.name} className="peer sr-only" />
+        <span
+          aria-hidden="true"
+          className="flex h-[26px] w-[26px] items-center justify-center rounded-lg border-2 border-[#b8a898] text-cream peer-checked:border-ember peer-checked:bg-ember peer-focus-visible:ring-2 peer-focus-visible:ring-ember/40"
+        >
+          {item.checked && <Check className="h-[15px] w-[15px]" strokeWidth={2.75} />}
+        </span>
+      </label>
       <button
         type="button"
         onClick={onOpen}
-        className={`flex min-w-0 flex-1 items-baseline gap-2 py-3 text-left text-[15px] ${
-          item.checked ? "text-subtle line-through" : "text-ink"
-        }`}
+        className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left"
       >
         <span className="min-w-0 flex-1">
-          {item.name}
+          <span className={`block text-[17px] ${item.checked ? "text-subtle line-through decoration-faint" : ""}`}>
+            {item.name}
+          </span>
           {!item.checked && <PriceLine price={price} />}
         </span>
         {quantityLabel && (
           <span
-            className={`shrink-0 text-sm font-medium tabular-nums ${item.checked ? "" : "text-terracotta-dark"}`}
+            className={`shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold tabular-nums ${
+              item.checked ? "text-subtle" : "bg-[#f2e3ce]"
+            }`}
           >
             {quantityLabel}
           </span>
@@ -276,7 +341,7 @@ function PantrySheet({ pantry, onClose }: { pantry: { id: string; name: string }
           {pantry.map((item) => (
             <li
               key={item.id}
-              className="flex items-center gap-0.5 rounded-full bg-forest-50 py-1.5 pl-3 pr-1.5 text-sm font-medium text-forest"
+              className="flex items-center gap-0.5 rounded-full bg-cream-200 py-1 pl-3.5 pr-1 text-[15px]"
             >
               {item.name}
               <button
@@ -284,7 +349,7 @@ function PantrySheet({ pantry, onClose }: { pantry: { id: string; name: string }
                 disabled={isPending}
                 onClick={() => startTransition(() => removePantryItem(item.id))}
                 aria-label={t.shopping.removeFromPantry(item.name)}
-                className="rounded-full p-0.5 hover:bg-forest-100"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-subtle hover:bg-cream-300 hover:text-danger"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -308,13 +373,13 @@ function PantrySheet({ pantry, onClose }: { pantry: { id: string; name: string }
           onChange={(e) => setName(e.target.value)}
           placeholder={t.shopping.pantryPlaceholder}
           aria-label={t.shopping.pantry}
-          className="min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15"
+          className="h-12 min-w-0 flex-1 rounded-[14px] border border-line-strong bg-surface px-4 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15"
         />
         <button
           type="submit"
           disabled={isPending || !name.trim()}
           aria-label={t.common.add}
-          className="flex items-center justify-center rounded-xl bg-forest px-3.5 text-cream hover:bg-forest-dark disabled:opacity-50"
+          className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-ember text-cream hover:bg-ember-dark disabled:opacity-50"
         >
           <Plus className="h-5 w-5" />
         </button>

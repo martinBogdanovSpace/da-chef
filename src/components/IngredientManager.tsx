@@ -9,7 +9,7 @@ import { useT } from "@/lib/i18n/client";
 export type IngredientRow = { name: string; recipeCount: number; aliases: string[] };
 
 const fieldClass =
-  "min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15";
+  "min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15";
 
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
@@ -78,13 +78,13 @@ export function IngredientManager({ ingredients }: { ingredients: IngredientRow[
         type="button"
         onClick={handleFind}
         disabled={finding || isPending || ingredients.length === 0}
-        className="flex items-center gap-2 rounded-xl bg-forest px-4 py-2.5 text-sm font-semibold text-cream hover:bg-forest-dark disabled:opacity-50"
+        className="flex items-center gap-2 rounded-xl bg-ember px-4 py-2.5 text-sm font-semibold text-cream hover:bg-ember-dark disabled:opacity-50"
       >
         <Sparkles className="h-4 w-4" />
         {finding ? t.ingredients.finding : t.ingredients.findDuplicates}
       </button>
 
-      {error && <p className="mt-2 text-sm font-medium text-terracotta-dark">{error}</p>}
+      {error && <p className="mt-2 text-sm font-medium text-chef-dark">{error}</p>}
 
       {suggestions && (
         <section className="mt-4">
@@ -110,7 +110,7 @@ export function IngredientManager({ ingredients }: { ingredients: IngredientRow[
                           dropSuggestion(s);
                         })
                       }
-                      className="rounded-full bg-forest px-3 py-1.5 text-sm font-semibold text-cream hover:bg-forest-dark disabled:opacity-50"
+                      className="rounded-full bg-ember px-3 py-1.5 text-sm font-semibold text-cream hover:bg-ember-dark disabled:opacity-50"
                     >
                       {s.members.length > 1 ? t.ingredients.mergeAs(s.name) : t.ingredients.renameTo(s.name)}
                     </button>
@@ -195,7 +195,7 @@ function IngredientItem({ row, editing, disabled, onEdit, onCancel, onRename, on
             type="submit"
             disabled={disabled}
             aria-label={t.ingredients.save}
-            className="rounded-full p-2 text-forest hover:bg-forest-50 disabled:opacity-50"
+            className="rounded-full p-2 text-ember hover:bg-ember-50 disabled:opacity-50"
           >
             <Check className="h-5 w-5" />
           </button>

@@ -24,7 +24,7 @@ import { useT } from "@/lib/i18n/client";
 type Item = { id: string; name: string; isBreakfast: boolean; recipeCount: number };
 
 const fieldClass =
-  "min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-faint focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15";
+  "min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-faint focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/15";
 
 export function CategoryManager({ initialCategories }: { initialCategories: Item[] }) {
   const t = useT();
@@ -133,7 +133,7 @@ export function CategoryManager({ initialCategories }: { initialCategories: Item
         </DndContext>
       )}
 
-      {error && <p className="mt-2 text-sm font-medium text-terracotta-dark">{error}</p>}
+      {error && <p className="mt-2 text-sm font-medium text-chef-dark">{error}</p>}
 
       <form onSubmit={handleAdd} className="mt-4 flex gap-2">
         <input
@@ -150,7 +150,7 @@ export function CategoryManager({ initialCategories }: { initialCategories: Item
         <button
           type="submit"
           disabled={isPending || !newName.trim()}
-          className="flex shrink-0 items-center gap-1.5 rounded-xl bg-forest px-4 text-sm font-semibold text-cream hover:bg-forest-dark disabled:opacity-50"
+          className="flex shrink-0 items-center gap-1.5 rounded-xl bg-ember px-4 text-sm font-semibold text-cream hover:bg-ember-dark disabled:opacity-50"
         >
           <Plus className="h-4 w-4" />
           {t.categories.add}
@@ -219,7 +219,7 @@ function CategoryRow({ item, editing, disabled, onEdit, onCancel, onRename, onDe
             type="submit"
             disabled={disabled}
             aria-label={t.categories.save}
-            className="rounded-full p-2 text-forest hover:bg-forest-50 disabled:opacity-50"
+            className="rounded-full p-2 text-ember hover:bg-ember-50 disabled:opacity-50"
           >
             <Check className="h-5 w-5" />
           </button>
@@ -238,7 +238,7 @@ function CategoryRow({ item, editing, disabled, onEdit, onCancel, onRename, onDe
             <p className="truncate text-[15px] font-medium text-ink">{item.name}</p>
             <p className="text-xs text-subtle">
               {t.categories.recipeCount(item.recipeCount)}
-              {item.isBreakfast && <span className="text-forest"> · {t.categories.breakfast}</span>}
+              {item.isBreakfast && <span className="text-ember"> · {t.categories.breakfast}</span>}
             </p>
           </div>
           <button
@@ -259,7 +259,7 @@ function CategoryRow({ item, editing, disabled, onEdit, onCancel, onRename, onDe
             disabled={disabled}
             aria-label={t.categories.delete}
             title={t.categories.delete}
-            className="rounded-full p-2 text-terracotta-dark hover:bg-terracotta-50 disabled:opacity-50"
+            className="rounded-full p-2 text-chef-dark hover:bg-chef-50 disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" />
           </button>

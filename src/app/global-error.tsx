@@ -31,12 +31,12 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
     <html lang={locale}>
       <body className="flex min-h-screen flex-col items-center justify-center bg-cream px-6 py-12 text-center font-sans text-ink">
         <title>da chef</title>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">{t.errors.errorTitle}</h1>
+        <h1 className="font-serif text-3xl font-medium tracking-tight">{t.errors.errorTitle}</h1>
         <p className="mt-2 max-w-sm text-sm text-muted">{t.errors.errorBody}</p>
         {error.digest && <p className="mt-2 font-mono text-xs text-faint">{error.digest}</p>}
         <button
           onClick={() => retry()}
-          className="mt-8 rounded-xl bg-forest px-6 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-forest-dark"
+          className="mt-8 h-[52px] rounded-[14px] bg-ember px-6 text-base font-semibold text-cream hover:bg-ember-dark"
         >
           {t.errors.retry}
         </button>

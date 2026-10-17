@@ -21,11 +21,11 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
 
   return (
     <div className="mx-auto min-h-screen max-w-lg bg-cream px-4 pt-10">
-      <div className="rounded-3xl bg-forest px-6 py-8 text-center text-cream">
+      <div className="rounded-3xl bg-ember px-6 py-8 text-center text-cream">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-cream/12">
           <Users className="h-7 w-7" />
         </span>
-        <h1 className="mt-4 font-serif text-2xl font-semibold">{t.household.invitedTitle}</h1>
+        <h1 className="mt-4 font-serif text-2xl font-medium">{t.household.invitedTitle}</h1>
         {!household ? (
           <p className="mt-2 text-sm text-cream/80">{t.household.invalidInvite}</p>
         ) : household.id === user.householdId ? (

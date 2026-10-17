@@ -66,14 +66,14 @@ export function PriceLine({ price }: { price: ItemPrice | undefined }) {
       {parts.map((chain) => {
         const offer = offers[chain]!;
         return (
-          <span key={chain} className={chain === cheaper ? "font-semibold text-forest" : ""}>
+          <span key={chain} className={chain === cheaper ? "font-semibold text-ember" : ""}>
             {CHAIN_NAMES[chain]}{" "}
             {offer.cost !== null ? formatEuro(offer.cost, locale) : shortPrice(offer.product, locale)}
           </span>
         );
       })}
       {deal && (
-        <span className="flex items-center gap-0.5 font-semibold text-terracotta-dark">
+        <span className="flex items-center gap-0.5 font-semibold text-chef-dark">
           <Tag className="h-3 w-3" />
           {CHAIN_NAMES.billa} {deal.cost !== null ? formatEuro(deal.cost, locale) : shortPrice(deal.product, locale)}
         </span>
@@ -95,8 +95,8 @@ function DealCard({ offer }: { offer: Offer }) {
   const product = offer.product;
   const until = offerEnd(product.validTo, locale);
   return (
-    <div className="mt-2 rounded-xl border border-terracotta/40 bg-terracotta-50 px-3 py-2.5">
-      <p className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-terracotta-dark">
+    <div className="mt-2 rounded-xl border border-chef/40 bg-chef-50 px-3 py-2.5">
+      <p className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-chef-dark">
         <span className="flex items-center gap-1">
           <Tag className="h-3.5 w-3.5" />
           {t.shopping.prices.billaOffer}
@@ -105,11 +105,11 @@ function DealCard({ offer }: { offer: Offer }) {
       </p>
       <p className="mt-0.5 line-clamp-2 text-sm text-ink">{product.name}</p>
       <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-        <span className="font-serif text-lg font-semibold text-ink">
+        <span className="font-serif text-lg font-medium text-ink">
           {formatEuro(offer.cost ?? currentPrice(product), locale)}
         </span>
         {product.cardOnly && (
-          <span className="rounded bg-surface px-1 text-[11px] font-semibold text-terracotta-dark">
+          <span className="rounded bg-surface px-1 text-[11px] font-semibold text-chef-dark">
             {t.shopping.prices.cardOnly}
           </span>
         )}
@@ -144,18 +144,18 @@ function OfferCard({ chain, offer, cheapest }: { chain: FullChain; offer?: Offer
   const product = offer?.product;
   return (
     <div
-      className={`rounded-xl border px-3 py-2.5 ${cheapest ? "border-forest bg-forest-50" : "border-line bg-surface"}`}
+      className={`rounded-xl border px-3 py-2.5 ${cheapest ? "border-ember bg-ember-50" : "border-line bg-surface"}`}
     >
       <p className="text-xs font-semibold uppercase tracking-wide text-subtle">{CHAIN_NAMES[chain]}</p>
       {offer && product ? (
         <>
           <p className="mt-0.5 line-clamp-2 text-sm text-ink">{product.name}</p>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-            <span className="font-serif text-lg font-semibold text-ink">
+            <span className="font-serif text-lg font-medium text-ink">
               {formatEuro(offer.cost ?? currentPrice(product), locale)}
             </span>
             {product.promoPrice !== null && (
-              <span className="rounded bg-terracotta-50 px-1 text-[11px] font-semibold text-terracotta-dark">
+              <span className="rounded bg-chef-50 px-1 text-[11px] font-semibold text-chef-dark">
                 {t.shopping.prices.promo}
               </span>
             )}
@@ -194,7 +194,7 @@ export function StoreOffers({ itemName, price }: { itemName: string; price: Item
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-subtle">{t.shopping.prices.inStores}</p>
         {price && price.state !== "pending" && price.manual && (
-          <span className="text-[11px] font-medium text-forest">{t.shopping.prices.chosenByYou}</span>
+          <span className="text-[11px] font-medium text-ember">{t.shopping.prices.chosenByYou}</span>
         )}
       </div>
       {!price || price.state === "pending" ? (
@@ -304,7 +304,7 @@ function ProductPicker({ itemName, onDone }: { itemName: string; onDone: () => v
         <select
           value={category ?? ""}
           onChange={(e) => changeCategory(Number(e.target.value))}
-          className="min-w-0 max-w-[60%] rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-sm text-ink-soft focus:border-forest focus:outline-none"
+          className="min-w-0 max-w-[60%] rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-sm text-ink-soft focus:border-ember focus:outline-none"
         >
           {category === null && <option value="">—</option>}
           {data.categories.map((c) => (
@@ -333,7 +333,7 @@ function ProductPicker({ itemName, onDone }: { itemName: string; onDone: () => v
                           type="checkbox"
                           checked={selected.has(p.id)}
                           onChange={() => toggle(p.id)}
-                          className="h-4 w-4 shrink-0 accent-forest"
+                          className="h-4 w-4 shrink-0 accent-ember"
                         />
                         <span className="min-w-0 flex-1 text-sm text-ink">{p.name}</span>
                         <span className="shrink-0 text-right text-xs tabular-nums text-subtle">
@@ -367,7 +367,7 @@ function ProductPicker({ itemName, onDone }: { itemName: string; onDone: () => v
               onDone();
             })
           }
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-forest py-2.5 text-sm font-semibold text-cream hover:bg-forest-dark disabled:opacity-50"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-ember py-2.5 text-sm font-semibold text-cream hover:bg-ember-dark disabled:opacity-50"
         >
           <Check className="h-4 w-4" />
           {t.shopping.prices.save}
@@ -378,7 +378,13 @@ function ProductPicker({ itemName, onDone }: { itemName: string; onDone: () => v
 }
 
 // The estimated bill for what's left to buy: per shop, and buying each item where it's cheaper.
-export function ListTotalsCard({ prices }: { prices: (ItemPrice | undefined)[] }) {
+export function ListTotalsCard({
+  prices,
+  priceDateLabel,
+}: {
+  prices: (ItemPrice | undefined)[];
+  priceDateLabel?: string | null;
+}) {
   const t = useT();
   const locale = t.meta.intlLocale;
   const totals = listTotals(
@@ -389,56 +395,45 @@ export function ListTotalsCard({ prices }: { prices: (ItemPrice | undefined)[] }
   );
   if (totals.withDeals.items === 0) return null;
 
-  const cheaper =
-    totals.perChain.lidl.items === totals.perChain.kaufland.items
-      ? totals.perChain.lidl.total <= totals.perChain.kaufland.total
-        ? "lidl"
-        : "kaufland"
-      : null;
-  const rows: { key: string; label: string; total: number; items: number; strong?: boolean }[] = [
-    ...FULL_CHAINS.filter((c) => totals.perChain[c].items > 0).map((c) => ({
-      key: c,
-      label: CHAIN_NAMES[c],
-      ...totals.perChain[c],
-      strong: c === cheaper,
-    })),
-  ];
-  if (totals.combined.items > 0) rows.push({ key: "mix", label: t.shopping.prices.bestMix, ...totals.combined });
-  // Only worth a line when Billa's offers make the bill cheaper or price more of it.
+  const tiles: { key: FullChain | "mix"; label: string; total: number; items: number }[] = FULL_CHAINS.filter(
+    (c) => totals.perChain[c].items > 0
+  ).map((c) => ({
+    key: c,
+    label: CHAIN_NAMES[c],
+    ...totals.perChain[c],
+  }));
+  if (totals.combined.items > 0) tiles.push({ key: "mix", label: t.shopping.prices.cheapest, ...totals.combined });
+  // Only worth a mention when Billa's offers make the bill cheaper or price more of it.
   const dealsHelp =
     totals.withDeals.total < totals.combined.total - 0.005 || totals.withDeals.items > totals.combined.items;
-  if (dealsHelp) rows.push({ key: "deals", label: t.shopping.prices.withDeals, ...totals.withDeals });
 
   return (
-    <section className="mt-4 rounded-2xl border border-line bg-surface px-4 py-3 shadow-[0_1px_3px_rgba(60,45,25,0.06)]">
-      <p className="font-serif text-lg font-semibold text-ink">{t.shopping.prices.totalsTitle}</p>
-      <p className="text-xs text-subtle">{t.shopping.prices.totalsHint}</p>
-      <dl className="mt-2 divide-y divide-line">
-        {rows.map((row) => (
-          <div key={row.key} className="flex items-baseline justify-between gap-3 py-1.5">
-            <dt
-              className={`text-sm ${
-                row.key === "mix" ? "font-semibold text-forest" : row.key === "deals" ? "font-semibold text-terracotta-dark" : "text-ink-soft"
-              }`}
-            >
-              {row.label}
-            </dt>
-            <dd className="flex items-baseline gap-2">
-              <span className="text-xs tabular-nums text-subtle">
-                {t.shopping.prices.coverage(row.items, totals.itemCount)}
-              </span>
-              <span
-                className={`min-w-[4.5rem] text-right font-serif text-lg font-semibold tabular-nums ${
-                  row.key === "mix" || row.strong ? "text-forest" : row.key === "deals" ? "text-terracotta-dark" : "text-ink"
-                }`}
-              >
-                {formatEuro(row.total, locale)}
-              </span>
+    <section aria-label={t.shopping.prices.totalsTitle} className="mt-5">
+      <dl className={`grid gap-2 ${tiles.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+        {tiles.map((tile) => (
+          <div
+            key={tile.key}
+            className={`rounded-[14px] px-3 py-2.5 ${tile.key === "mix" ? "bg-ember-50" : "bg-cream-200"}`}
+          >
+            <dt className={`text-xs ${tile.key === "mix" ? "font-semibold text-ember" : "text-subtle"}`}>{tile.label}</dt>
+            <dd className={`mt-0.5 font-serif text-[19px] font-medium tabular-nums ${tile.key === "mix" ? "text-ember" : ""}`}>
+              {formatEuro(tile.total, locale)}
             </dd>
+            {tile.items < totals.itemCount && (
+              <dd className="text-[11px] text-subtle">{t.shopping.prices.coverage(tile.items, totals.itemCount)}</dd>
+            )}
           </div>
         ))}
       </dl>
-      {totals.unpriced > 0 && <p className="mt-1 text-xs text-subtle">{t.shopping.prices.unpriced(totals.unpriced)}</p>}
+      <p className="mt-2 text-xs leading-relaxed text-subtle">
+        {[
+          priceDateLabel && t.shopping.prices.source(priceDateLabel),
+          totals.unpriced > 0 && t.shopping.prices.unpriced(totals.unpriced),
+          dealsHelp && `${t.shopping.prices.withDeals} ${formatEuro(totals.withDeals.total, locale)}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
     </section>
   );
 }
