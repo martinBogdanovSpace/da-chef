@@ -61,11 +61,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     jwt({ token, user }) {
-      if (user) token.id = user.id;
+      if (user) {
+        token.id = user.id;
+        // Only set at log-in (unlike `iat`, which renews), so a password reset can end older sessions.
+        token.loginAt = Date.now();
+      }
       return token;
     },
     session({ session, token }) {
       if (session.user) session.user.id = token.id as string;
+      session.loginAt = typeof token.loginAt === "number" ? token.loginAt : 0;
       return session;
     },
   },

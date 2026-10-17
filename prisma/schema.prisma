@@ -29,17 +29,34 @@ model Household {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  name         String?
-  householdId  String
-  createdAt    DateTime @default(now())
+  id                String    @id @default(cuid())
+  email             String    @unique
+  passwordHash      String
+  name              String?
+  householdId       String
+  createdAt         DateTime  @default(now())
+  // Sessions from log-ins before this are no longer accepted (set by a password reset).
+  passwordChangedAt DateTime?
 
-  household Household @relation(fields: [householdId], references: [id])
-  recipes   Recipe[]
+  household           Household            @relation(fields: [householdId], references: [id])
+  recipes             Recipe[]
+  passwordResetTokens PasswordResetToken[]
 
   @@index([householdId])
+}
+
+// A one-time link for setting a new password. Only the SHA-256 of the token is stored.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Recipe {

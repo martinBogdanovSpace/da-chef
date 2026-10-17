@@ -5,5 +5,7 @@ declare module "next-auth" {
     user: {
       id: string;
     } & DefaultSession["user"];
+    // When this session's log-in happened (ms); 0 for sessions from before it was recorded.
+    loginAt: number;
   }
 }

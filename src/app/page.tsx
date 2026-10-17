@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { getOptionalMember } from "@/lib/session";
 
 export default async function Home() {
-  const session = await auth();
-  redirect(session?.user ? "/recipes" : "/login");
+  const member = await getOptionalMember();
+  redirect(member ? "/recipes" : "/login");
 }

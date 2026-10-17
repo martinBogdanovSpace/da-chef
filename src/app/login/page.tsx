@@ -85,6 +85,11 @@ export default function LoginPage() {
               className={inputClass}
               placeholder="••••••••"
             />
+            <Link
+              href="/forgot-password"
+              className="mt-2 inline-block text-sm font-medium text-terracotta hover:text-terracotta-dark">
+              {t.reset.forgotLink}
+            </Link>
           </div>
 
           {error && <p className="text-sm font-medium text-red-600">{error}</p>}

@@ -1,12 +1,8 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { requireUser } from "@/lib/session";
 import { BottomNav } from "@/components/BottomNav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth();
-  if (!session?.user) {
-    redirect("/login");
-  }
+  await requireUser();
 
   return (
     <div className="flex min-h-screen flex-col bg-cream">

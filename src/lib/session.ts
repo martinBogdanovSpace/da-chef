@@ -10,10 +10,15 @@ const getMember = cache(async (): Promise<Member | null> => {
   const session = await auth();
   const id = session?.user?.id;
   if (!id) return null;
-  return prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: { id },
-    select: { id: true, name: true, email: true, householdId: true },
+    select: { id: true, name: true, email: true, householdId: true, passwordChangedAt: true },
   });
+  if (!user) return null;
+  // Logged in before the password was last reset: treat as signed out.
+  const { passwordChangedAt, ...member } = user;
+  if (passwordChangedAt && session.loginAt < passwordChangedAt.getTime()) return null;
+  return member;
 });
 
 // For pages: sends signed-out visitors to the login page.
