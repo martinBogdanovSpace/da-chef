@@ -10,18 +10,27 @@ import { BILLA_PAGES, fetchBillaPage, parseBillaPage, saveBillaOffers, type Bill
 
 async function main() {
   const offers: BillaOffer[] = [];
+  let failed = 0;
   for (const page of BILLA_PAGES) {
     try {
       const found = parseBillaPage(await fetchBillaPage(page));
-      const range = found.length > 0 ? `${found[0].validFrom} – ${found[0].validTo}` : "no offers";
+      const range = found.length > 0 ? `${found[0].validFrom} – ${found[0].validTo}` : "not out yet";
       console.log(`${page}: ${found.length} offers (${range})`);
       offers.push(...found);
     } catch (err) {
       // The upcoming brochure isn't always up yet; the current one is enough.
+      failed++;
       console.warn(`${page}: ${err instanceof Error ? err.message : err}`);
     }
   }
-  if (offers.length === 0) throw new Error("No Billa offers found");
+  if (offers.length === 0) {
+    // Between brochures both pages can say "coming soon"; the saved offers stay until tomorrow's run.
+    if (failed === 0) {
+      console.log("No Billa brochure is out right now; nothing to import");
+      return;
+    }
+    throw new Error("No Billa offers found");
+  }
 
   const prisma = new PrismaClient({
     datasourceUrl: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL,

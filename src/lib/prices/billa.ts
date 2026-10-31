@@ -96,9 +96,16 @@ function euros(html: string): number[] {
 
 // Every priced offer on a brochure page. Each product row has the name, then the old price with
 // the discount, then the new price; rows without a price are headings, notes or footnotes.
+// A page whose brochure isn't out yet (or is between brochures) only says "Очаквайте скоро!"; that
+// gives no offers rather than an error.
 export function parseBillaPage(html: string): BillaOffer[] {
-  const page = parseValidity(text(html));
-  if (!page) throw new Error("Billa brochure: no validity dates found");
+  const content = text(html);
+  const page = parseValidity(content);
+  if (!page) {
+    if (/очаквайте скоро/i.test(content)) return [];
+    const title = /<title>([^<]*)<\/title>/i.exec(html)?.[1]?.trim() ?? "no title";
+    throw new Error(`Billa brochure: no validity dates found (${title}; ${html.length} bytes): ${content.slice(0, 300)}`);
+  }
   let section = page;
 
   const offers: BillaOffer[] = [];
