@@ -79,3 +79,6 @@ scripts/            price imports
 ```
 
 Text for both languages lives in `src/lib/i18n/dictionaries.ts`; the privacy policy and terms are in `src/lib/legal.ts`.
+
+## License
+[MIT](LICENSE): free to use, change and share; keep the copyright notice.
